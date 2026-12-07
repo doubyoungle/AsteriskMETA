@@ -50,6 +50,7 @@ internal data class AppBackupSettings(
     val hideLauncherIcon: Boolean = BackupDefaults.hideLauncherIcon,
     val autoHideNavigationBar: Boolean = BackupDefaults.autoHideNavigationBar,
     val navigationBarStyle: Int = BackupDefaults.navigationBarStyle,
+    val mainSwitchLocation: Int = BackupDefaults.mainSwitchLocation,
     val mihomoMode: Int = BackupDefaults.mihomoMode,
     val mihomoProxyInterruptConnections: Boolean = BackupDefaults.mihomoProxyInterruptConnections,
     val mihomoProxyExcludeNotSelectable: Boolean = BackupDefaults.mihomoProxyExcludeNotSelectable,
@@ -74,6 +75,7 @@ internal data class AppBackupSettings(
     val localProxyListenAllInterfaces: Boolean = BackupDefaults.localProxyListenAllInterfaces,
     val localProxyUsername: String = BackupDefaults.localProxyUsername,
     val localProxyPassword: String = BackupDefaults.localProxyPassword,
+    val enableVpnPrivateAddressBypass: Boolean = BackupDefaults.enableVpnPrivateAddressBypass,
     val enableVpnAppendHttpProxy: Boolean = BackupDefaults.enableVpnAppendHttpProxy,
     val enableVpnHevTun: Boolean = BackupDefaults.enableVpnHevTun,
     val enableAutoConnect: Boolean = BackupDefaults.enableAutoConnect,
@@ -246,6 +248,8 @@ internal data class AppBackupMihomoOverrideScript(
     val id: Int = 0,
     val name: String = "",
     val content: String = DefaultMihomoOverrideScript,
+    val sourceUrl: String? = null,
+    val updateViaProxy: Boolean = false,
 )
 
 /**

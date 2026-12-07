@@ -7,6 +7,7 @@ import features.subscription.legacySubscriptionRequestHeaders
 import features.settings.withNormalizedConnectionTestSettings
 import features.settings.ConnectionTestDefaultsVersion
 import app.AppState
+import app.modes.normalizeMainSwitchLocation
 import app.modes.normalizeNavigationBarStyle
 import app.modes.normalizeNetworkActivityStyle
 import features.settings.AutoSwitchSettings
@@ -80,6 +81,7 @@ private fun AppState.toBackupSettings(): AppBackupSettings =
         hideLauncherIcon = hideLauncherIcon,
         autoHideNavigationBar = autoHideNavigationBar,
         navigationBarStyle = navigationBarStyle,
+        mainSwitchLocation = mainSwitchLocation,
         mihomoMode = mihomoMode,
         mihomoProxyInterruptConnections = mihomoProxyInterruptConnections,
         mihomoProxyExcludeNotSelectable = mihomoProxyExcludeNotSelectable,
@@ -104,6 +106,7 @@ private fun AppState.toBackupSettings(): AppBackupSettings =
         localProxyListenAllInterfaces = localProxyListenAllInterfaces,
         localProxyUsername = localProxyUsername,
         localProxyPassword = localProxyPassword,
+        enableVpnPrivateAddressBypass = enableVpnPrivateAddressBypass,
         enableVpnAppendHttpProxy = enableVpnAppendHttpProxy,
         enableVpnHevTun = enableVpnHevTun,
         enableAutoConnect = enableAutoConnect,
@@ -292,6 +295,8 @@ private fun MihomoOverrideScriptState.toBackup(): AppBackupMihomoOverrideScript 
         id = id,
         name = name,
         content = content,
+        sourceUrl = sourceUrl,
+        updateViaProxy = updateViaProxy,
     )
 
 private fun AppBackupData.toAppState(): AppState {
@@ -313,6 +318,7 @@ private fun AppBackupData.toAppState(): AppState {
         hideLauncherIcon = settings.hideLauncherIcon,
         autoHideNavigationBar = settings.autoHideNavigationBar,
         navigationBarStyle = normalizeNavigationBarStyle(settings.navigationBarStyle),
+        mainSwitchLocation = normalizeMainSwitchLocation(settings.mainSwitchLocation),
         mihomoProfiles = restoredProfiles,
         nextMihomoProfileId = nextId(defaults.nextMihomoProfileId, restoredProfiles.map(MihomoProfileState::id)),
         selectedMihomoProfileId = restoredSelectedProfileId,
@@ -346,6 +352,7 @@ private fun AppBackupData.toAppState(): AppState {
         localProxyListenAllInterfaces = settings.localProxyListenAllInterfaces,
         localProxyUsername = settings.localProxyUsername,
         localProxyPassword = settings.localProxyPassword,
+        enableVpnPrivateAddressBypass = settings.enableVpnPrivateAddressBypass,
         enableVpnAppendHttpProxy = settings.enableVpnAppendHttpProxy,
         enableVpnHevTun = settings.enableVpnHevTun,
         enableAutoConnect = settings.enableAutoConnect,
@@ -460,6 +467,8 @@ private fun AppBackupMihomoOverrideScript.toState(): MihomoOverrideScriptState =
         id = id,
         name = name,
         content = content,
+        sourceUrl = sourceUrl,
+        updateViaProxy = updateViaProxy,
     )
 
 private fun AppState.restoreWarnings(profileContents: Map<Int, String>): List<AppBackupWarning> {

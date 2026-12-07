@@ -72,7 +72,7 @@ class MainActivity : ComponentActivity() {
         },
     )
 
-    private val mihomoProfileFilePicker = AndroidDocumentLauncher<Array<String>>(
+    private val mihomoDocumentPicker = AndroidDocumentLauncher<Array<String>>(
         missingLauncherMessage = {
             appString(R.string.error_resource_file_picker_missing)
         },
@@ -141,10 +141,10 @@ class MainActivity : ComponentActivity() {
         resourceFilePicker.complete(uri)
     }
 
-    private val mihomoProfileFilePickerLauncher = registerForActivityResult(
+    private val mihomoDocumentPickerLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
-        mihomoProfileFilePicker.complete(uri)
+        mihomoDocumentPicker.complete(uri)
     }
 
     private val logFileCreatorLauncher = registerForActivityResult(
@@ -206,8 +206,8 @@ class MainActivity : ComponentActivity() {
         resourceFilePicker.registerLauncher { mimeTypes ->
             resourceFilePickerLauncher.launch(mimeTypes)
         }
-        mihomoProfileFilePicker.registerLauncher { mimeTypes ->
-            mihomoProfileFilePickerLauncher.launch(mimeTypes)
+        mihomoDocumentPicker.registerLauncher { mimeTypes ->
+            mihomoDocumentPickerLauncher.launch(mimeTypes)
         }
         logFileCreator.registerLauncher { fileName ->
             logFileCreatorLauncher.launch(fileName)
@@ -295,7 +295,7 @@ class MainActivity : ComponentActivity() {
         qrCodeScanRequester.registerPermissionLauncher(null)
         qrCodeScanRequester.registerScanLauncher(null)
         resourceFilePicker.registerLauncher(null)
-        mihomoProfileFilePicker.registerLauncher(null)
+        mihomoDocumentPicker.registerLauncher(null)
         logFileCreator.registerLauncher(null)
         backupFileCreator.registerLauncher(null)
         super.onDestroy()
@@ -327,7 +327,7 @@ class MainActivity : ComponentActivity() {
                 padding = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues(),
                 qrCodeScanner = qrCodeScanRequester::scan,
                 resourceFilePicker = { resourceFilePicker.request(arrayOf("*/*")) },
-                mihomoProfileFilePicker = { mihomoProfileFilePicker.request(arrayOf("*/*")) },
+                mihomoDocumentPicker = { mihomoDocumentPicker.request(arrayOf("*/*")) },
                 backupFilePicker = { resourceFilePicker.request(BackupFileMimeTypes) },
                 backupFileCreator = backupFileCreator::request,
                 logFileCreator = logFileCreator::request,
