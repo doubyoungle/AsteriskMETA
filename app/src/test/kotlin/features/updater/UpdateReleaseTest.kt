@@ -82,6 +82,19 @@ class UpdateReleaseTest {
     }
 
     @Test
+    fun usesStaticManifestWhenTheApiIsUnreachable() {
+        val asset = "AsteriskMETA_1.3.0-meow-615-arm64-v8a.apk"
+        val metadata = loadUpdateMetadata(repository) { url ->
+            if (url.startsWith("https://api.")) MetadataResponse(0)
+            else MetadataResponse(200, release(listOf(asset), versionCode = 615))
+        }
+        assertEquals(
+            asset,
+            selectUpdate(requireNotNull(metadata), repository, 614, "meow", listOf("arm64-v8a"))?.name,
+        )
+    }
+
+    @Test
     fun distinguishesNoReleaseFromFailedFallback() {
         assertNull(loadUpdateMetadata(repository) { MetadataResponse(404) })
         assertThrows(IOException::class.java) {
