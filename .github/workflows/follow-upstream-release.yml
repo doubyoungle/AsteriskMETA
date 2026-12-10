@@ -65,7 +65,7 @@ jobs:
           NEXT_REVISION: ${{ inputs.next_revision }}
           UPSTREAM_START_TAG: ${{ vars.UPSTREAM_START_TAG }}
           DISTRIBUTED_VERSION_CODE_FLOOR: ${{ vars.DISTRIBUTED_VERSION_CODE_FLOOR }}
-          SIGNING_READY: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' && secrets.RELEASE_KEYSTORE_PASSWORD != '' && secrets.RELEASE_KEY_ALIAS != '' }}
+          SIGNING_READY: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' && secrets.RELEASE_KEYSTORE_PASSWORD != '' && secrets.RELEASE_KEY_ALIAS != '' && vars.RELEASE_SIGNER_SHA256 != '' }}
         run: python3 .github/scripts/follow-upstream-release.py
 
   release:
