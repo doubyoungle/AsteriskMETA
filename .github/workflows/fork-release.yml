@@ -123,7 +123,6 @@ jobs:
 
           build_tools_package="build-tools/$build_tools_version"
           ndk_package="ndk/$ndk_version"
-          cmake_package="$(printf '%s\n' "$available_packages" | awk '$1 ~ /^cmake\/[0-9]/ { print $1 }' | sort -V | tail -n 1)"
 
           if ! grep -Fxq "$build_tools_package" <<< "$available_packages"; then
             echo "::error::Android build-tools package $build_tools_package requested by ProjectConfig.BUILD_TOOLS_VERSION is not available from Android CLI."
@@ -133,12 +132,8 @@ jobs:
             echo "::error::Android NDK package $ndk_package requested by ProjectConfig.NDK_VERSION is not available from Android CLI."
             exit 1
           fi
-          if [ -z "$cmake_package" ]; then
-            echo "::error::No Android CMake package is available from Android CLI."
-            exit 1
-          fi
 
-          "${android_sdk[@]}" install platform-tools "$platform_package" "platforms/android-${target_sdk}.${target_sdk_minor}" "$build_tools_package" "$ndk_package" "$cmake_package"
+          "${android_sdk[@]}" install platform-tools "$platform_package" "platforms/android-${target_sdk}.${target_sdk_minor}" "$build_tools_package" "$ndk_package"
 
           echo "ANDROID_BUILD_TOOLS_VERSION=$build_tools_version" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ndk_version" >> "$GITHUB_ENV"
