@@ -25,11 +25,14 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import com.journeyapps.barcodescanner.ScanContract
+import app.navigation.Route
 import data.AndroidAppStateStore
 import data.AppSettingsPreferences
 import engine.mihomo.MihomoProfileContentStore
 import engine.vpn.AndroidVpnPermissionRequester
 import features.boot.BootAutoConnect
+import features.updater.AppUpdater
+import features.updater.AppUpdateNotifier
 import features.qr.AndroidQrCodeScanRequester
 import features.settings.locale.localizedAppContext
 import features.subscription.isSubscriptionInstallConfigUri
@@ -213,9 +216,14 @@ class MainActivity : ComponentActivity() {
             backupFileCreatorLauncher.launch(fileName)
         }
         showAppContent()
+        lifecycleScope.launch {
+            AppUpdater.check(applicationContext)
+            AppUpdateNotifier.sync(applicationContext)
+        }
         requestStartupPermissions()
         if (savedInstanceState == null) {
             readAutoConnectRequest(intent)
+            readUpdateNotificationRequest(intent)
             handleExternalIntent(intent)
         }
     }
@@ -249,6 +257,18 @@ class MainActivity : ComponentActivity() {
         pendingAutoConnect = true
     }
 
+    /**
+     * A tap on the update notification asks for the About page. A launch from recents replays
+     * the original intent, so only a fresh delivery counts as a request; the About section
+     * keeps the download and install flow.
+     */
+    private fun readUpdateNotificationRequest(intent: Intent?) {
+        if (intent?.action != AppUpdateNotifier.ActionOpenAbout) return
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        intent.action = null
+        (application as AsteriskApplication).requestNavigation(Route.About)
+    }
+
     private fun observeRecentTasksVisibility() {
         applyAppStateWhileStarted(AppState::hideRecentTasks) { value -> setRecentTasksHidden(value) }
     }
@@ -264,6 +284,7 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         handleExternalIntent(intent)
         readAutoConnectRequest(intent)
+        readUpdateNotificationRequest(intent)
     }
 
     override fun onDestroy() {

@@ -11,6 +11,7 @@ import features.resources.ResourceFileUpdateRequest
 import features.resources.runtime.AndroidResourceFileDownloadCancellation
 import android.app.Application
 import app.modes.RunModeVpnService
+import app.navigation.Route
 import features.boot.BootAutoConnect
 import features.home.HomeServiceOperationState
 import engine.mihomo.binding.MihomoBridge
@@ -59,13 +60,25 @@ import features.mihomo.provider.loadSelectedMihomoProviderUsageState
 import features.subscription.runtime.AndroidMihomoProfilePreparer
 import features.subscription.runtime.AndroidSubscriptionScheduleGateway
 import features.subscription.runtime.SubscriptionScheduler
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
 class AsteriskApplication : Application(), SingletonImageLoader.Factory {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    private val navigationRequestsChannel = Channel<Route>(Channel.BUFFERED)
+
+    /** One-shot page requests from outside the composition, such as an update notification. */
+    internal val navigationRequests = navigationRequestsChannel.receiveAsFlow()
+
+    internal fun requestNavigation(route: Route) {
+        navigationRequestsChannel.trySend(route)
+    }
+
     internal val homeServiceOperationState = HomeServiceOperationState()
     internal val stateStore: AndroidAppStateStore by lazy {
         AndroidAppStateStore.get(applicationContext)
