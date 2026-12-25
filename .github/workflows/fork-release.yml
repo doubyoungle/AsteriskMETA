@@ -74,8 +74,8 @@ jobs:
 
       - uses: actions/setup-java@v6
         with:
-          distribution: temurin
-          java-version: '26'
+          distribution: corretto
+          java-version: "27"
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Set up Android command-line tools
@@ -180,8 +180,8 @@ jobs:
           path: build-apks
       - uses: actions/setup-java@v6
         with:
-          distribution: temurin
-          java-version: '26'
+          distribution: corretto
+          java-version: "27"
       - uses: android-actions/setup-android@v4
         with:
           accept-android-sdk-licenses: false
