@@ -5,8 +5,11 @@ package features.settings
 
 import app.AppState
 import app.modes.MihomoTunStackMips
+import app.modes.RunModeBpf2Socks
+import app.modes.RunModeTproxy
 import app.modes.RunModeTun2Socks
 import app.modes.RunModeVpnService
+import app.modes.usesRootSocksBridge
 import engine.mihomo.DefaultMihomoTunCongestionController
 import engine.mihomo.DefaultMihomoSnifferHttpPorts
 import engine.mihomo.DefaultMihomoSnifferQuicPorts
@@ -15,6 +18,7 @@ import engine.mihomo.MihomoDnsModeRedirHost
 import engine.mihomo.MihomoFindProcessModeStrict
 import engine.mihomo.DefaultMihomoGeodataLoader
 import engine.mihomo.MihomoSnifferProtocolOverrideFollowGlobal
+import engine.mihomo.raw.usesRawMihomoConfig
 
 internal val AppState.showMihomoTunStackSettings: Boolean
     get() = runMode != RunModeTun2Socks && !(runMode == RunModeVpnService && enableVpnHevTun)
@@ -63,6 +67,23 @@ internal fun AppState.toLocalProxySettingsDraft(): LocalProxySettingsDraft {
     )
 }
 
+internal fun AppState.withLocalProxySettings(draft: LocalProxySettingsDraft, editedRunMode: Int): AppState {
+    if (runMode != editedRunMode) return this
+    val updated = if (proxyRunning) this else copy(
+        transparentProxyPort = if (runMode == RunModeTproxy) draft.transparentProxyPort.trim() else transparentProxyPort,
+        bpf2SocksBridgePort = if (runMode == RunModeBpf2Socks) draft.bpf2SocksBridgePort.trim() else bpf2SocksBridgePort,
+        socks5ProxyPort = if (runMode.usesRootSocksBridge()) draft.socks5ProxyPort.trim() else socks5ProxyPort,
+    )
+    if (usesRawMihomoConfig()) return updated
+    return updated.copy(
+        localProxyPort = draft.port.trim(),
+        enableDynamicLocalProxyPort = draft.enableDynamicPort,
+        localProxyListenAllInterfaces = draft.listenAllInterfaces,
+        localProxyUsername = draft.username.trim(),
+        localProxyPassword = draft.password,
+    )
+}
+
 internal data class DnsSettingsDraft(
     val enableLocalDns: Boolean = true,
     val overrideDns: Boolean = true,
@@ -71,6 +92,7 @@ internal data class DnsSettingsDraft(
     val dnsUseSystemHosts: Boolean = true,
     val dnsRespectRules: Boolean = false,
     val dnsEnhancedMode: Int = MihomoDnsModeRedirHost,
+    val dnsStoreFakeIp: Boolean = true,
     val dnsFakeIpRange: String = "",
     val dnsFakeIpFilter: List<String> = emptyList(),
     val dnsDefaultNameserver: List<String> = emptyList(),
@@ -95,6 +117,7 @@ internal fun AppState.toDnsSettingsDraft(): DnsSettingsDraft {
         dnsUseSystemHosts = dnsUseSystemHosts,
         dnsRespectRules = dnsRespectRules,
         dnsEnhancedMode = dnsEnhancedMode,
+        dnsStoreFakeIp = dnsStoreFakeIp,
         dnsFakeIpRange = dnsFakeIpRange,
         dnsFakeIpFilter = dnsFakeIpFilter,
         dnsDefaultNameserver = dnsDefaultNameserver,

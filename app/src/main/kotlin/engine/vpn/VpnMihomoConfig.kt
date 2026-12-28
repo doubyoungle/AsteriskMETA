@@ -5,7 +5,6 @@ package engine.vpn
 
 import android.content.Context
 import android.os.Process
-import app.effectiveLocalDnsEnabled
 import engine.hevtun.HevSocks5TunnelConfig
 import engine.hevtun.HevSocks5TunnelConfigFileName
 import engine.hevtun.HevSocks5TunnelLogFileName
@@ -26,9 +25,7 @@ import utils.sha256Hex
 import engine.proxy.LocalProxyLoopbackAddress
 import engine.proxy.LocalProxyOptions
 import engine.proxy.ProxyEngineStartRequest
-import engine.proxy.flowMetadataOptions
 import engine.proxy.toLocalProxyOptions
-import engine.proxy.toLocalProxyOptionsOrNull
 import features.resources.runtime.prepareMihomoResourceFilePaths
 import java.io.File
 import system.toAndroidUserId
@@ -72,8 +69,7 @@ internal object VpnMihomoConfigFactory {
         val coreLogPaths = context.prepareMihomoCoreLogPaths()
         val resourceFilePaths = context.prepareMihomoResourceFilePaths()
         val tunOptions = appState.toTunOptions()
-        val localProxyOptions = rawConfig?.toLocalProxyOptionsOrNull()
-            ?: appState.toLocalProxyOptions().takeIf { rawConfig == null }
+        val localProxyOptions = appState.toLocalProxyOptions(rawConfig)
             ?: LocalProxyOptions(LocalProxyLoopbackAddress, 0, "", "")
         val appendHttpProxyOptions = if (exposePorts && localProxyOptions.port > 0) {
             appState.toVpnAppendHttpProxyOptions(localProxyOptions)
@@ -81,10 +77,11 @@ internal object VpnMihomoConfigFactory {
             VpnAppendHttpProxyOptions.Disabled
         }
         val profilePath = File(resourceFilePaths.dataDir, "config.yaml").absolutePath
-        val profileBytes = request.preparedMihomoProfileBytes
-            ?: MihomoProfileFactory.buildProfileBytes(
+        val profile = request.preparedMihomoProfile
+            ?: MihomoProfileFactory.prepareProfile(
                 context, appState, exposePorts = exposePorts, useRootProviderPaths = false,
             )
+        val profileBytes = profile.bytes
         val profileSignature = profileBytes.sha256Hex()
         val ageSecretKey = appState.selectedMihomoProfileOrNull()?.ageSecretKey.orEmpty()
         val runtimeIpv6 = rawConfig.runtimeIpv6Enabled(appState.enableIpv6)
@@ -104,7 +101,7 @@ internal object VpnMihomoConfigFactory {
             ipv6PrefixLength = tunOptions.ipv6Address.prefixLength,
             bypassPrivateAddresses = appState.enableVpnPrivateAddressBypass,
             enableLocalDns = if (rawConfig == null) {
-                appState.effectiveLocalDnsEnabled
+                appState.enableLocalDns
             } else {
                 appState.enableLocalDns && rawConfig.provesDnsHijack(appState.runMode, appState.enableVpnHevTun)
             },
@@ -128,13 +125,7 @@ internal object VpnMihomoConfigFactory {
             hevSocks5TunnelConfig = buildVpnHevSocks5TunnelConfig(
                 dataDir = resourceFilePaths.dataDir,
                 coreLogPaths = coreLogPaths,
-                localProxyOptions = if (appState.enableVpnHevTun) {
-                    context.flowMetadataOptions()
-                } else {
-                    localProxyOptions
-                },
-                tunOptions = tunOptions,
-                enableIpv6 = runtimeIpv6,
+                localProxyOptions = profile.flowMetadata ?: localProxyOptions,
                 useHevTun = appState.enableVpnHevTun,
             ),
         )
@@ -156,13 +147,11 @@ internal fun MihomoRawControllerConfig.vpnSessionOverride(defaultSocket: File): 
     )
 }
 
-internal fun buildVpnHevSocks5TunnelConfig(
+private fun buildVpnHevSocks5TunnelConfig(
     dataDir: String,
     coreLogPaths: MihomoCoreLogPaths,
     localProxyOptions: LocalProxyOptions,
-    tunOptions: TunOptions,
-    enableIpv6: Boolean,
-    useHevTun: Boolean = true,
+    useHevTun: Boolean,
 ): HevSocks5TunnelConfig? {
     if (!useHevTun) return null
     return HevSocks5TunnelConfig(
@@ -172,11 +161,5 @@ internal fun buildVpnHevSocks5TunnelConfig(
         socksPort = localProxyOptions.port,
         socksUsername = localProxyOptions.username,
         socksPassword = localProxyOptions.password,
-        mtu = tunOptions.mtu,
-        ipv4Address = tunOptions.ipv4Address.address,
-        ipv6Address = tunOptions.ipv6Address.address.takeIf { enableIpv6 },
-        tunnelName = "asterisk0",
-        enableMultiQueue = true,
-        enableTcpFastOpen = true,
     )
 }

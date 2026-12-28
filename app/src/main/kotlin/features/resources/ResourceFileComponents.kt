@@ -61,6 +61,8 @@ import features.resources.runtime.managedByCurrentCore
 import ui.components.AsteriskChipTone
 import ui.components.AsteriskInfoChip
 import ui.components.AsteriskModalBottomSheet
+import ui.components.sheetBottomInsetPadding
+import ui.components.AsteriskOverflowMenuButton
 import ui.components.AsteriskSaveButton
 import ui.components.AsteriskStatusCard
 import ui.components.AsteriskStatusCardHeader
@@ -223,30 +225,25 @@ internal fun CustomResourceSourceEditorSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .sheetBottomInsetPadding()
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 280.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (ResourceFileKind.GeoIp.managedByCurrentCore()) {
-                    ResourceUrlField(geoIpUrlState, ResourceFileGeoIpName)
-                }
-                ResourceUrlField(geoSiteUrlState, ResourceFileGeoSiteName)
-                if (ResourceFileKind.Mmdb.managedByCurrentCore()) {
-                    ResourceUrlField(mmdbUrlState, ResourceFileMmdbName)
-                }
-                if (ResourceFileKind.CountryMmdb.managedByCurrentCore()) {
-                    ResourceUrlField(countryMmdbUrlState, ResourceFileCountryMmdbName)
-                }
-                ResourceUrlField(asnUrlState, ResourceFileAsnName)
-                ResourceUrlField(directCidrIpv4UrlState, ResourceFileDirectCidrIpv4Name)
-                ResourceUrlField(directCidrIpv6UrlState, ResourceFileDirectCidrIpv6Name)
+            if (ResourceFileKind.GeoIp.managedByCurrentCore()) {
+                ResourceUrlField(geoIpUrlState, ResourceFileGeoIpName)
             }
+            ResourceUrlField(geoSiteUrlState, ResourceFileGeoSiteName)
+            if (ResourceFileKind.Mmdb.managedByCurrentCore()) {
+                ResourceUrlField(mmdbUrlState, ResourceFileMmdbName)
+            }
+            if (ResourceFileKind.CountryMmdb.managedByCurrentCore()) {
+                ResourceUrlField(countryMmdbUrlState, ResourceFileCountryMmdbName)
+            }
+            ResourceUrlField(asnUrlState, ResourceFileAsnName)
+            ResourceUrlField(directCidrIpv4UrlState, ResourceFileDirectCidrIpv4Name)
+            ResourceUrlField(directCidrIpv6UrlState, ResourceFileDirectCidrIpv6Name)
         }
     }
 }
@@ -274,6 +271,7 @@ internal fun ResourceFileCard(
     onModify: (() -> Unit)? = null,
     description: String? = null,
     actionsEnabled: Boolean = true,
+    inGrid: Boolean = false,
 ) {
     val actions = buildList {
         onUpdate?.let { add(ResourceMenuEntry(ResourceDisplayAction.Update, it)) }
@@ -285,6 +283,7 @@ internal fun ResourceFileCard(
         fileName = fileName,
         status = status,
         modifier = modifier,
+        inGrid = inGrid,
         description = description,
         updateState = updateState,
         actionsEnabled = actionsEnabled,
@@ -304,6 +303,7 @@ private fun ResourceFileCardSurface(
     updateState: ResourceFileUpdateDisplayState,
     actionsEnabled: Boolean,
     actions: List<ResourceMenuEntry>,
+    inGrid: Boolean,
     modifier: Modifier = Modifier,
     description: String? = null,
 ) {
@@ -328,7 +328,15 @@ private fun ResourceFileCardSurface(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 84.dp)
+                .padding(
+                    start = 14.dp,
+                    end = 4.dp,
+                    top = if (inGrid) 8.dp else 12.dp,
+                    bottom = if (inGrid) 8.dp else 12.dp,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
@@ -348,7 +356,7 @@ private fun ResourceFileCardSurface(
                     text = fileName,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
+                    maxLines = if (inGrid) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (!description.isNullOrBlank()) {
@@ -391,15 +399,11 @@ private fun ResourceFileCardSurface(
             )
             Box {
                 when (updateState) {
-                    ResourceFileUpdateDisplayState.Idle -> IconButton(
+                    ResourceFileUpdateDisplayState.Idle -> AsteriskOverflowMenuButton(
                         onClick = { menuExpanded = true },
+                        contentDescription = stringResource(R.string.mihomo_profile_actions),
                         enabled = actionsEnabled,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreVert,
-                            contentDescription = stringResource(R.string.mihomo_profile_actions),
-                        )
-                    }
+                    )
 
                     ResourceFileUpdateDisplayState.Queued -> IconButton(
                         onClick = {},

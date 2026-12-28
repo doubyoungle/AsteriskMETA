@@ -32,9 +32,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import ui.components.AsteriskModalBottomSheet
+import ui.components.sheetBottomInsetPadding
 import ui.components.AsteriskCodePreviewDialog
 import ui.components.AsteriskCodeCopyButton
 import ui.components.AsteriskCodePreviewLoading
+import ui.components.AsteriskOverflowMenuButton
 import ui.components.rememberCodePreviewDocument
 import ui.components.AsteriskScaffold
 import androidx.compose.material3.Surface
@@ -66,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import app.DefaultMihomoOverrideScriptId
 import app.DefaultMihomoProfileId
 import app.LocalAppServices
+import app.AppState
 import app.LocalAppStateStore
 import app.LocalIsWideScreen
 import app.LocalNavigator
@@ -231,7 +234,17 @@ fun MihomoProfileListPage(
     fun saveProfile(profile: MihomoProfileState, isNew: Boolean): MihomoProfileState =
         saveMihomoProfileState(updateAppState, profile, isNew)
 
-    fun observeProviderUsageProfileStop(stopJob: Job) {
+    fun stopAfterProfileChange(previousState: AppState) {
+        val stopJob = services.appScope.launch {
+            stopProxyServiceAfterProfileChange(
+                appState = previousState,
+                services = services,
+                updateAppState = updateAppState,
+                stoppedMessage = serviceStoppedMessage,
+                stopFailedMessage = stopFailedMessage,
+            )
+        }
+        if (!previousState.proxyRunning) return
         scope.launch {
             stopJob.join()
             val currentState = stateStore.state.value
@@ -254,16 +267,7 @@ fun MihomoProfileListPage(
             return
         }
         providerUsageProfileStopFailed = false
-        val stopJob = services.appScope.launch {
-            stopProxyServiceAfterProfileChange(
-                appState = currentState,
-                services = services,
-                updateAppState = updateAppState,
-                stoppedMessage = serviceStoppedMessage,
-                stopFailedMessage = stopFailedMessage,
-            )
-        }
-        observeProviderUsageProfileStop(stopJob)
+        stopAfterProfileChange(currentState)
     }
 
     fun deleteProfile(profile: MihomoProfileState) {
@@ -289,20 +293,7 @@ fun MihomoProfileListPage(
             )
         }
         services.mihomoProfileContentStore.delete(profile)
-        if (selectedProfileDeleted) {
-            val stopJob = services.appScope.launch {
-                stopProxyServiceAfterProfileChange(
-                    appState = previousState,
-                    services = services,
-                    updateAppState = updateAppState,
-                    stoppedMessage = serviceStoppedMessage,
-                    stopFailedMessage = stopFailedMessage,
-                )
-            }
-            if (previousState.proxyRunning) {
-                observeProviderUsageProfileStop(stopJob)
-            }
-        }
+        if (selectedProfileDeleted) stopAfterProfileChange(previousState)
     }
 
     fun selectProfile(profile: MihomoProfileState) {
@@ -320,18 +311,7 @@ fun MihomoProfileListPage(
                 state.copy(selectedMihomoProfileId = profile.id)
             }
         }
-        val stopJob = services.appScope.launch {
-            stopProxyServiceAfterProfileChange(
-                appState = previousState,
-                services = services,
-                updateAppState = updateAppState,
-                stoppedMessage = serviceStoppedMessage,
-                stopFailedMessage = stopFailedMessage,
-            )
-        }
-        if (previousState.proxyRunning) {
-            observeProviderUsageProfileStop(stopJob)
-        }
+        stopAfterProfileChange(previousState)
     }
 
     fun closeProfilePreview() {
@@ -1045,9 +1025,10 @@ internal fun MihomoProfileCard(
                 }
 
                 Box {
-                    IconButton(onClick = { menuExpanded = true }) {
-                        Icon(Icons.Rounded.MoreVert, stringResource(R.string.mihomo_profile_actions))
-                    }
+                    AsteriskOverflowMenuButton(
+                        onClick = { menuExpanded = true },
+                        contentDescription = stringResource(R.string.mihomo_profile_actions),
+                    )
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                         MihomoProfileMenuItem(stringResource(R.string.common_edit), MihomoProfileAction.Edit, onAction) { menuExpanded = false }
                         if (profile.type == MihomoProfileType.Url && profile.hasContent && !syncing) {
@@ -1161,6 +1142,7 @@ private fun MihomoProfileImportDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetBottomInsetPadding()
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

@@ -64,7 +64,7 @@ internal fun DnsSettingsBottomSheet(
     val dnsDomainInvalidMessage = stringResource(R.string.settings_dns_domain_invalid)
     val dnsPolicyInvalidMessage = stringResource(R.string.settings_dns_policy_invalid)
     val dnsHostsInvalidMessage = stringResource(R.string.settings_dns_hosts_invalid)
-    val dnsCidrInvalidMessage = stringResource(R.string.settings_dns_cidr_invalid)
+    val dnsCidrInvalidMessage = stringResource(R.string.common_error_invalid_cidr)
     val dnsGeoipCodeInvalidMessage = stringResource(R.string.settings_dns_geoip_code_invalid)
 
     val sanitizedDraft = draft.sanitized()
@@ -150,6 +150,13 @@ internal fun DnsSettingsBottomSheet(
                     exit = AsteriskMotion.contentExit(),
                 ) {
                     SettingsSheetSection(title = stringResource(R.string.settings_dns_section_fake_ip)) {
+                        SwitchPreference(
+                            title = stringResource(R.string.settings_dns_store_fake_ip),
+                            icon = Icons.Rounded.Storage,
+                            summary = stringResource(R.string.settings_dns_store_fake_ip_summary),
+                            checked = draft.dnsStoreFakeIp,
+                            onCheckedChange = { onDraftChange(draft.copy(dnsStoreFakeIp = it)) },
+                        )
                         DnsInlineTextField(
                             value = draft.dnsFakeIpRange,
                             onValueChange = { onDraftChange(draft.copy(dnsFakeIpRange = it)) },
@@ -161,7 +168,6 @@ internal fun DnsSettingsBottomSheet(
                             title = stringResource(R.string.settings_dns_fake_ip_filter),
                             values = draft.dnsFakeIpFilter.toTrimmedNonEmptyDistinctList(),
                             onValuesChange = { onDraftChange(draft.copy(dnsFakeIpFilter = it.toTrimmedNonEmptyDistinctList())) },
-                            emptyText = stringResource(R.string.settings_dns_list_empty),
                             validateInput = { dnsDomainInputError(it, dnsDomainInvalidMessage) },
                         )
                     }
@@ -174,7 +180,6 @@ internal fun DnsSettingsBottomSheet(
                         description = stringResource(R.string.settings_dns_default_nameserver_summary),
                         values = draft.dnsDefaultNameserver.toTrimmedNonEmptyDistinctList(),
                         onValuesChange = { onDraftChange(draft.copy(dnsDefaultNameserver = it.toTrimmedNonEmptyDistinctList())) },
-                        emptyText = stringResource(R.string.settings_dns_list_empty),
                         validateInput = { dnsServerInputError(it, dnsServerInvalidMessage) },
                     )
                     Spacer(Modifier.height(8.dp))
@@ -184,7 +189,6 @@ internal fun DnsSettingsBottomSheet(
                         description = stringResource(R.string.settings_dns_nameserver_summary),
                         values = draft.dnsNameserver.toTrimmedNonEmptyDistinctList(),
                         onValuesChange = { onDraftChange(draft.copy(dnsNameserver = it.toTrimmedNonEmptyDistinctList())) },
-                        emptyText = stringResource(R.string.settings_dns_list_empty),
                         validateInput = { dnsServerInputError(it, dnsServerInvalidMessage) },
                     )
                     Spacer(Modifier.height(8.dp))
@@ -195,7 +199,6 @@ internal fun DnsSettingsBottomSheet(
                         onValuesChange = {
                             onDraftChange(draft.copy(dnsProxyServerNameserver = it.toTrimmedNonEmptyDistinctList()))
                         },
-                        emptyText = stringResource(R.string.settings_dns_list_empty),
                         validateInput = { dnsServerInputError(it, dnsServerInvalidMessage) },
                     )
                     Spacer(Modifier.height(8.dp))
@@ -204,7 +207,6 @@ internal fun DnsSettingsBottomSheet(
                         title = stringResource(R.string.settings_dns_fallback),
                         values = draft.dnsFallback.toTrimmedNonEmptyDistinctList(),
                         onValuesChange = { onDraftChange(draft.copy(dnsFallback = it.toTrimmedNonEmptyDistinctList())) },
-                        emptyText = stringResource(R.string.settings_dns_list_empty),
                         validateInput = { dnsServerInputError(it, dnsServerInvalidMessage) },
                     )
                 }
@@ -218,7 +220,6 @@ internal fun DnsSettingsBottomSheet(
                         onValuesChange = {
                             onDraftChange(draft.copy(dnsNameserverPolicy = it.toTrimmedNonEmptyDistinctList()))
                         },
-                        emptyText = stringResource(R.string.settings_dns_list_empty),
                         validateInput = { nameserverPolicyInputError(it, dnsPolicyInvalidMessage, dnsServerInvalidMessage) },
                     )
                 }
@@ -249,7 +250,6 @@ internal fun DnsSettingsBottomSheet(
                         onValuesChange = {
                             onDraftChange(draft.copy(dnsFallbackFilterGeosite = it.toTrimmedNonEmptyDistinctList()))
                         },
-                        emptyText = stringResource(R.string.settings_dns_list_empty),
                         validateInput = { dnsDomainInputError(it, dnsDomainInvalidMessage) },
                     )
                     Spacer(Modifier.height(8.dp))
@@ -260,7 +260,6 @@ internal fun DnsSettingsBottomSheet(
                         onValuesChange = {
                             onDraftChange(draft.copy(dnsFallbackFilterIpcidr = it.toTrimmedNonEmptyDistinctList()))
                         },
-                        emptyText = stringResource(R.string.settings_dns_list_empty),
                         validateInput = { if (isCidrAddress(it)) null else dnsCidrInvalidMessage },
                     )
                     Spacer(Modifier.height(8.dp))
@@ -271,7 +270,6 @@ internal fun DnsSettingsBottomSheet(
                         onValuesChange = {
                             onDraftChange(draft.copy(dnsFallbackFilterDomain = it.toTrimmedNonEmptyDistinctList()))
                         },
-                        emptyText = stringResource(R.string.settings_dns_list_empty),
                         validateInput = { dnsDomainInputError(it, dnsDomainInvalidMessage) },
                     )
                 }
@@ -301,7 +299,6 @@ internal fun DnsSettingsBottomSheet(
                                 description = stringResource(R.string.settings_dns_hosts_format),
                                 values = draft.dnsHosts.toTrimmedNonEmptyDistinctList(),
                                 onValuesChange = { onDraftChange(draft.copy(dnsHosts = it.toTrimmedNonEmptyDistinctList())) },
-                                emptyText = stringResource(R.string.settings_dns_hosts_empty),
                                 validateInput = { dnsHostInputError(it, dnsHostsInvalidMessage) },
                             )
                         }

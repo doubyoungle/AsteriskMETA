@@ -130,12 +130,6 @@ internal class MihomoRuntimeRepository(
         trafficHistory.snapshot(limit)
     }
 
-    init {
-        appScope.launch(Dispatchers.IO) {
-            refreshConnectivityState()
-        }
-    }
-
     fun start(appState: AppState) {
         if (!appState.hasUsableMihomoProfile()) {
             val shouldStopCore = activeSignature != null || AndroidMihomoRuntime.isLoaded()
@@ -146,10 +140,7 @@ internal class MihomoRuntimeRepository(
                         .onFailure { error ->
                             AndroidAppLogger.warn(LogTag, "Failed to stop Mihomo runtime without configuration", error)
                         }
-                    refreshConnectivityState()
                 }
-            } else {
-                refreshConnectivity()
             }
             return
         }
@@ -157,7 +148,6 @@ internal class MihomoRuntimeRepository(
             stopMonitor(resetSnapshots = false)
             appScope.launch(Dispatchers.IO) {
                 val _ = runCatching { AndroidMihomoRuntime.stop(resetCore = true) }
-                refreshConnectivityState()
             }
             return
         }
@@ -171,13 +161,12 @@ internal class MihomoRuntimeRepository(
                         lastError = error.message.orEmpty(),
                     )
                 }
-                refreshConnectivity()
                 return
             }
         } else {
             resolveMihomoControlConfig(appState)
         }
-        val backend = appState.mihomoRuntimeBackend(appContext)
+        val backend = appState.mihomoRuntimeBackend(control)
         val trafficEnabled = appState.proxyRunning
         val signature = MihomoRuntimeSignature(
             control = control,
@@ -211,26 +200,28 @@ internal class MihomoRuntimeRepository(
             }
             runtimeGeneration
         }
-        refreshConnectivity()
         monitorJob = appScope.launch(Dispatchers.IO) {
-            runCatching { ensureInteractiveRuntime(appState, backend) }
-                .onFailure { error ->
-                    if (error is CancellationException) throw error
-                    reportRuntimeError("Mihomo runtime preparation", error)
-                    mutableState.update { current ->
-                        current.copy(
-                            running = false,
-                            traffic = current.traffic.copy(connected = false),
-                            lastError = DiagnosticRedaction.startFailureMessage(error),
-                        )
-                    }
-                    return@launch
+            val interactiveBackend = runCatching {
+                val resolved = resolveInteractiveBackend(appState, control, backend)
+                ensureInteractiveRuntime(appState, resolved)
+                resolved
+            }.getOrElse { error ->
+                if (error is CancellationException) throw error
+                reportRuntimeError("Mihomo runtime preparation", error)
+                mutableState.update { current ->
+                    current.copy(
+                        running = false,
+                        traffic = current.traffic.copy(connected = false),
+                        lastError = DiagnosticRedaction.startFailureMessage(error),
+                    )
                 }
+                return@launch
+            }
             if (trafficEnabled) {
                 launch {
                     collectTraffic(
                         control = control,
-                        useBridge = backend.useBridge(),
+                        useBridge = interactiveBackend.useBridge(),
                         generation = generation,
                         configKey = signature.runtimeConfigKey,
                     )
@@ -241,7 +232,7 @@ internal class MihomoRuntimeRepository(
                     if (enabled) {
                         pollRuntime(
                             control = control,
-                            useBridge = backend.useBridge(),
+                            useBridge = interactiveBackend.useBridge(),
                             generation = generation,
                             configKey = signature.runtimeConfigKey,
                         )
@@ -256,7 +247,6 @@ internal class MihomoRuntimeRepository(
         appScope.launch(Dispatchers.IO) {
             runCatching { AndroidMihomoRuntime.stop(resetCore = true) }
                 .onFailure { error -> AndroidAppLogger.warn(LogTag, "Failed to stop standby Mihomo runtime", error) }
-            refreshConnectivityState()
         }
     }
 
@@ -273,10 +263,7 @@ internal class MihomoRuntimeRepository(
             if (resetSnapshots) proxySnapshotConfigKey = null
             mutableState.update { current ->
                 if (resetSnapshots) {
-                    MihomoRuntimeState(
-                        runtimeEpoch = current.runtimeEpoch,
-                        device = current.device,
-                    )
+                    MihomoRuntimeState(runtimeEpoch = current.runtimeEpoch)
                 } else {
                     current.copy(
                         running = false,
@@ -299,7 +286,7 @@ internal class MihomoRuntimeRepository(
             val generation = currentRuntimeGeneration()
             val control = resolveMihomoControlConfig(appState)
             val backend = resolveInteractiveBackend(appState, control)
-            val configKey = appState.mihomoRuntimeConfigKey(appState.mihomoRuntimeBackend(appContext))
+            val configKey = appState.mihomoRuntimeConfigKey(appState.mihomoRuntimeBackend(control))
             withContext(Dispatchers.IO) {
                 ensureInteractiveRuntime(appState, backend)
                 refreshRuntime(control, backend.useBridge(), generation, configKey)
@@ -313,7 +300,7 @@ internal class MihomoRuntimeRepository(
             val generation = currentRuntimeGeneration()
             val control = resolveMihomoControlConfig(appState)
             val backend = resolveInteractiveBackend(appState, control)
-            val configKey = appState.mihomoRuntimeConfigKey(appState.mihomoRuntimeBackend(appContext))
+            val configKey = appState.mihomoRuntimeConfigKey(appState.mihomoRuntimeBackend(control))
             withContext(Dispatchers.IO) {
                 ensureInteractiveRuntime(appState, backend)
                 refreshProxySnapshot(
@@ -345,10 +332,7 @@ internal class MihomoRuntimeRepository(
         if (releaseStandby) {
             appScope.launch(Dispatchers.IO) {
                 AndroidMihomoRuntime.releaseStandby()
-                refreshConnectivityState()
             }
-        } else {
-            refreshConnectivity()
         }
     }
 
@@ -418,9 +402,8 @@ internal class MihomoRuntimeRepository(
                                 reloadLocally = backend.useBridge(),
                             )
                         }
-                        // Resume ROOT DNS after the mutation even when a provider is offline.
-                        runCatching { client.updateHttpProxyProviders(control, backend.useBridge()) }
-                    }.getOrThrow()
+                        client.updateHttpProxyProviders(control, backend.useBridge())
+                    }
                 } catch (error: CoreRestartRequiredException) {
                     if (!appState.runMode.isRootRunMode()) throw error
                     AndroidAppLogger.info(
@@ -537,7 +520,7 @@ internal class MihomoRuntimeRepository(
             val control = resolveMihomoControlConfig(appState)
             val backend = resolveInteractiveBackend(appState, control)
             val generation = currentRuntimeGeneration()
-            val configKey = appState.mihomoRuntimeConfigKey(appState.mihomoRuntimeBackend(appContext))
+            val configKey = appState.mihomoRuntimeConfigKey(appState.mihomoRuntimeBackend(control))
             withContext(Dispatchers.IO) {
                 ensureInteractiveRuntime(appState, backend)
                 appContext.withRootDnsMutation(appState) {
@@ -584,7 +567,7 @@ internal class MihomoRuntimeRepository(
             val control = resolveMihomoControlConfig(appState)
             val backend = resolveInteractiveBackend(appState, control)
             val generation = currentRuntimeGeneration()
-            val configKey = appState.mihomoRuntimeConfigKey(appState.mihomoRuntimeBackend(appContext))
+            val configKey = appState.mihomoRuntimeConfigKey(appState.mihomoRuntimeBackend(control))
             withContext(Dispatchers.IO) {
                 ensureInteractiveRuntime(appState, backend)
                 appContext.withRootDnsMutation(appState) {
@@ -623,35 +606,30 @@ internal class MihomoRuntimeRepository(
     ): Result<Unit> {
         return runCatching {
             val control = resolveMihomoControlConfig(appState)
-            val backend = resolveInteractiveBackend(appState, control)
+            val initialBackend = appState.mihomoRuntimeBackend(control)
             val generation = currentRuntimeGeneration()
-            val configKey = appState.mihomoRuntimeConfigKey(appState.mihomoRuntimeBackend(appContext))
+            val configKey = appState.mihomoRuntimeConfigKey(initialBackend)
             synchronized(runtimeStateLock) {
                 mutableState.update { current ->
                     current.copy(proxySelectionRevision = current.proxySelectionRevision + 1L)
                 }
             }
-            // Acquire on the caller's dispatcher so rapid taps keep their submission order.
-            proxySelectionMutex.withLock {
+            // Queue taps before the API probe can suspend and reorder them.
+            val useBridge = proxySelectionMutex.withLock {
                 withContext(Dispatchers.IO) {
+                    val backend = resolveInteractiveBackend(appState, control, initialBackend)
                     ensureInteractiveRuntime(appState, backend)
                     check(isRuntimeRequestCurrent(generation, configKey)) { "Mihomo runtime changed before selection" }
                     appContext.withRootDnsMutation(appState) {
                         client.selectProxy(control, groupName, proxyName, backend.useBridge())
                     }
                     applySelectedProxy(groupName, proxyName, generation, configKey)
+                    backend.useBridge()
                 }
             }
             appScope.launch(Dispatchers.IO) {
-                refreshProxySnapshot(control, backend.useBridge(), generation, configKey)
+                refreshProxySnapshot(control, useBridge, generation, configKey)
             }
-            refreshConnectivity()
-        }
-    }
-
-    fun refreshConnectivity() {
-        appScope.launch(Dispatchers.IO) {
-            refreshConnectivityState()
         }
     }
 
@@ -733,14 +711,15 @@ internal class MihomoRuntimeRepository(
         }
     }
 
-    suspend fun refreshMemoryNow(appState: AppState): Long? {
-        return runCatching { refreshMemoryState(appState) }
-            .onFailure { error ->
-                if (error is CancellationException) throw error
-                reportRuntimeError("Mihomo memory refresh", error)
-                mutableState.update { current -> current.copy(lastError = error.message.orEmpty()) }
-            }
-            .getOrNull()
+    suspend fun refreshMemoryNow(appState: AppState): MihomoMemoryState? {
+        if (!appState.hasUsableMihomoProfile()) return null
+        return runRuntimeRequest {
+            val control = resolveMihomoControlConfig(appState)
+            val backend = resolveInteractiveBackend(appState, control)
+            ensureInteractiveRuntime(appState, backend)
+            val generation = currentRuntimeGeneration()
+            client.getMemory(control, backend.useBridge()).takeIf { generation == currentRuntimeGeneration() }
+        }.onFailure { reportRuntimeError("Mihomo memory refresh", it) }.getOrNull()
     }
 
     fun focusDelayTestGroup(groupName: String?) {
@@ -1003,22 +982,17 @@ internal class MihomoRuntimeRepository(
             ?: error(snapshot.api.problem ?: "Mihomo API is not configured in YAML")
     }
 
-    private fun resolveInteractiveBackend(
+    private suspend fun resolveInteractiveBackend(
         appState: AppState,
         control: MihomoControlConfig,
+        backend: MihomoRuntimeBackend = appState.mihomoRuntimeBackend(control),
     ): MihomoRuntimeBackend {
         if (appState.usesRawMihomoConfig()) {
             require(appState.proxyRunning) { "Raw configuration API is available only while the proxy service is running" }
             return MihomoRuntimeBackend.Api
         }
-        val backend = appState.mihomoRuntimeBackend(appContext)
-        if (backend == MihomoRuntimeBackend.Api) {
-            return backend
-        }
-        return if (appState.runMode.isRootRunMode() && client.isApiAvailable(control)) {
-            MihomoRuntimeBackend.Api
-        } else {
-            backend
+        return resolveMihomoInteractiveBackend(appState.runMode, backend) {
+            client.isApiAvailable(control)
         }
     }
 
@@ -1080,7 +1054,7 @@ internal class MihomoRuntimeRepository(
         val control = resolveMihomoControlConfig(appState)
         val backend = resolveInteractiveBackend(appState, control)
         val generation = currentRuntimeGeneration()
-        val configKey = appState.mihomoRuntimeConfigKey(appState.mihomoRuntimeBackend(appContext))
+        val configKey = appState.mihomoRuntimeConfigKey(appState.mihomoRuntimeBackend(control))
         return withContext(Dispatchers.IO) {
             ensureInteractiveRuntime(appState, backend)
             currentCoroutineContext().ensureActive()
@@ -1121,34 +1095,6 @@ internal class MihomoRuntimeRepository(
                         !AndroidMihomoRuntime.isLoaded()
             }
         }
-    }
-
-    private fun refreshDeviceState() {
-        val device = collectMihomoDeviceState()
-        mutableState.update { current -> current.copy(device = device) }
-    }
-
-    private fun refreshConnectivityState() {
-        refreshDeviceState()
-    }
-
-    private suspend fun refreshMemoryState(appState: AppState): Long? {
-        if (!appState.hasUsableMihomoProfile()) {
-            mutableState.update { current -> current.copy(memory = MihomoMemoryState()) }
-            return null
-        }
-        val control = resolveMihomoControlConfig(appState)
-        val backend = resolveInteractiveBackend(appState, control)
-        ensureInteractiveRuntime(appState, backend)
-        val memory = runRuntimeRequest { client.getMemory(control, backend.useBridge()) }
-        memory.exceptionOrNull()?.let { error -> reportRuntimeError("Mihomo API /memory", error) }
-        mutableState.update { current ->
-            current.copy(
-                memory = memory.getOrNull() ?: current.memory,
-                lastError = memory.exceptionOrNull()?.message.orEmpty(),
-            )
-        }
-        return memory.getOrNull()?.inUseBytes?.takeIf { bytes -> bytes > 0L }
     }
 
     private suspend fun collectTraffic(
@@ -1213,29 +1159,18 @@ internal class MihomoRuntimeRepository(
         refreshProxySnapshot(
             control, useBridge, generation, configKey, includeProviderNodes = true,
         )
-        if (!isRuntimeRequestCurrent(generation, configKey)) return
-        val memory = runRuntimeRequest { client.getMemory(control, useBridge) }
-        val version = runRuntimeRequest { client.getVersion(control, useBridge) }
-        memory.exceptionOrNull()?.let { error -> reportRuntimeError("Mihomo API /memory", error) }
-        updateRuntimeStateIfCurrent(generation, configKey) { current ->
-            current.copy(
-                memory = memory.getOrNull() ?: current.memory,
-                version = version.getOrNull() ?: current.version,
-                lastError = memory.exceptionOrNull()?.message ?: current.lastError,
-            )
-        }
     }
 
     private fun publishedProfileFile(): File = File(appContext.mihomoResourceFilePaths().dataDir, "config.yaml")
 
-    private suspend fun loadProxyGroupSources(useBridge: Boolean): Map<String, MihomoProxyGroupSources> {
+    private suspend fun loadProxyProfile(useBridge: Boolean): Map<String, Any?> {
         return runRuntimeRequest {
             val content = if (useBridge) {
                 AndroidMihomoRuntime.loadedProfileContent()
             } else {
                 publishedProfileFile().readText()
             }
-            content?.mihomoProxyGroupSources().orEmpty()
+            content?.loadMihomoProfileObject().orEmpty()
         }.getOrElse {
             AndroidAppLogger.warn(LogTag, "Group provider sources are unavailable")
             emptyMap()
@@ -1266,8 +1201,23 @@ internal class MihomoRuntimeRepository(
                 val configs = runRuntimeRequest { client.getConfigs(control, useBridge) }
                 val mode = configs.getOrNull()?.mode ?: state.value.configs.mode
                 val proxies = runRuntimeRequest {
-                    val groupSources = if (includeProviderNodes) loadProxyGroupSources(useBridge) else emptyMap()
-                    client.getProxies(control, useBridge, mode, includeProviderNodes, groupSources)
+                    val profile = if (includeProviderNodes) loadProxyProfile(useBridge) else null
+                    val snapshot = client.getProxies(
+                        control, useBridge, mode, includeProviderNodes, profile?.mihomoProxyGroupSources().orEmpty(),
+                    )
+                    // Keep the same policy on lightweight polls and after selections or delay tests.
+                    val previous = state.value.proxies.ruleTarget
+                    val target = when {
+                        !mode.equals("rule", ignoreCase = true) -> null
+                        !includeProviderNodes && previous != null && snapshot.hasRuleTarget(previous) -> previous
+                        useBridge -> snapshot.profileRuleTarget(profile ?: loadProxyProfile(useBridge))
+                        else -> runRuntimeRequest { snapshot.runtimeRuleTarget(client.getRules(control)) }
+                            .getOrElse {
+                                AndroidAppLogger.warn(LogTag, "Rule targets are unavailable")
+                                snapshot.profileRuleTarget(profile ?: loadProxyProfile(useBridge))
+                            }
+                    }
+                    snapshot.copy(ruleTarget = target)
                 }
                 val committed = synchronized(runtimeStateLock) {
                     if (!isRuntimeRequestCurrentLocked(generation, configKey)) {
@@ -1494,11 +1444,6 @@ internal suspend fun closeMihomoConnectionsForGroup(
     results.firstOrNull { it.isFailure }?.getOrThrow()
 }
 
-private enum class MihomoRuntimeBackend {
-    Bridge,
-    Api,
-}
-
 private fun MihomoRuntimeBackend.useBridge(): Boolean {
     return this == MihomoRuntimeBackend.Bridge
 }
@@ -1514,10 +1459,11 @@ private fun Throwable.isTransientControlConnectionFailure(): Boolean {
     return false
 }
 
-private fun AppState.mihomoRuntimeBackend(context: Context): MihomoRuntimeBackend {
+private fun AppState.mihomoRuntimeBackend(control: MihomoControlConfig): MihomoRuntimeBackend {
+    // The managed VPN endpoint already records the session state when the address was resolved.
     return if (
         usesRawMihomoConfig() || proxyRunning && runMode.isRootRunMode() ||
-        runMode == RunModeVpnService && VpnSession.isRunning(context)
+        runMode == RunModeVpnService && control.unixSocketPath != null
     ) {
         MihomoRuntimeBackend.Api
     } else {
@@ -1584,6 +1530,7 @@ private fun AppState.mihomoRuntimeConfigKey(backend: MihomoRuntimeBackend): Int 
             dnsUseSystemHosts,
             dnsRespectRules,
             dnsEnhancedMode,
+            dnsStoreFakeIp,
             dnsFakeIpRange,
             dnsFakeIpFilter,
             dnsDefaultNameserver,

@@ -7,15 +7,14 @@ import app.AppState
 import engine.mihomo.MihomoProfileFactory
 import engine.mihomo.MihomoTunDevice
 import engine.proxy.toLocalProxyOptions
-import engine.proxy.toLocalProxyOptionsOrNull
 import engine.root.config.RootConfigBuildContext
 import engine.root.config.RootModeStartConfig
 import engine.root.config.buildAsteriskdConfig
+import engine.root.config.coreManagedNetworkPolicy
 import engine.root.daemon.config.AsteriskdMode
 import engine.root.daemon.config.AsteriskdModeOptions
 import engine.vpn.TunOptions
 import engine.vpn.toTunOptions
-import utils.toTrimmedNonEmptyDistinctList
 
 internal data class MihomoTunConfig(
     val device: String,
@@ -28,9 +27,6 @@ internal data class MihomoTunConfig(
 internal fun RootConfigBuildContext.buildTunStartConfig(): RootModeStartConfig {
     val appState = this.appState
     val rootStartConfig = buildRootStartConfig()
-    val iptablesConfig = buildRootIptablesConfig().copy(
-        externalInterfacePrefixes = appState.tunSharedNetworkInterfaces.toTrimmedNonEmptyDistinctList().filterNot { it == "lo" },
-    )
     val ipv6DataPath = rootStartConfig.enableIpv6
     val tunConfig = rawConfig?.let { config ->
         val inbound = requireNotNull(config.tunInbound.value) {
@@ -51,10 +47,10 @@ internal fun RootConfigBuildContext.buildTunStartConfig(): RootModeStartConfig {
     } ?: appState.buildMihomoTunConfig(appState.toTunOptions())
     return RootModeStartConfig(
         root = rootStartConfig,
-        localProxyOptions = rawConfig?.toLocalProxyOptionsOrNull() ?: appState.toLocalProxyOptions().takeIf { rawConfig == null },
+        localProxyOptions = appState.toLocalProxyOptions(rawConfig),
         asteriskdConfig = rootStartConfig.buildAsteriskdConfig(
             mode = AsteriskdMode.Tun,
-            iptablesConfig = iptablesConfig,
+            iptablesConfig = appState.coreManagedNetworkPolicy(),
             virtualInterfaces = listOf(tunConfig.device),
             modeOptions = AsteriskdModeOptions(
                 transparentPort = null,

@@ -80,7 +80,7 @@ internal fun MihomoSourceRulePickerDialog(
     val distinctRules = remember(rules) { rules.groupingBy(String::trim).eachCount().entries.toList() }
     val visibleRules = remember(distinctRules, query) {
         val needle = query.trim()
-        if (needle.isEmpty()) distinctRules else distinctRules.filter { (rule, _) -> rule.contains(needle, ignoreCase = true) }
+        if (needle.isEmpty()) distinctRules else distinctRules.filter { [rule, _] -> rule.contains(needle, ignoreCase = true) }
     }
     val editsBySource = remember(edits) { edits.associateBy { edit -> edit.sourceRule.trim() } }
 
@@ -115,14 +115,14 @@ internal fun MihomoSourceRulePickerDialog(
                 if (visibleRules.isEmpty()) {
                     item {
                         Text(
-                            text = stringResource(R.string.mihomo_rule_override_source_no_match),
+                            text = stringResource(R.string.common_no_matches),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(20.dp),
                         )
                     }
                 }
-                items(visibleRules, key = { entry -> entry.key }) { (rule, count) ->
+                items(visibleRules, key = { entry -> entry.key }) { [rule, count] ->
                     val edit = editsBySource[rule]
                     Row(
                         modifier = Modifier
@@ -154,7 +154,7 @@ internal fun MihomoSourceRulePickerDialog(
                             }
                         } else {
                             IconButton(onClick = { onRestore(rule) }) {
-                                Icon(Icons.Rounded.Refresh, stringResource(R.string.mihomo_rule_override_restore))
+                                Icon(Icons.Rounded.Refresh, stringResource(R.string.common_restore))
                             }
                         }
                     }
@@ -322,7 +322,7 @@ private fun PreviewNotes(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        notes.forEach { (text, warning) ->
+        notes.forEach { [text, warning] ->
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodySmall,

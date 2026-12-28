@@ -6,7 +6,6 @@ package features.resources
 import android.content.Context
 import android.net.Uri
 import app.ResourceFileKind
-import app.ResourceFileUpdateSource
 import app.ResourceFilesStatus
 import features.resources.runtime.AndroidResourceFileRepository
 import system.AndroidRootShellGateway
@@ -40,21 +39,6 @@ class ResourceFileUseCase(
         return repository.restoreBundledDefaults(resourceFileSource)
     }
 
-    suspend fun update(
-        source: ResourceFileUpdateSource,
-        options: ResourceFileUpdateOptions = ResourceFileUpdateOptions(),
-    ): ResourceFilesStatus {
-        return repository.update(source, options)
-    }
-
-    suspend fun update(
-        kind: ResourceFileKind,
-        source: ResourceFileUpdateSource,
-        options: ResourceFileUpdateOptions = ResourceFileUpdateOptions(),
-    ): ResourceFilesStatus {
-        return repository.update(kind, source, options)
-    }
-
     suspend fun replace(
         kind: ResourceFileKind,
     ): ResourceFilesStatus? {
@@ -75,4 +59,5 @@ data class ResourceFileUpdateOptions(
     val fallbackProxyPort: Int? = null,
     val fallbackProxyUsername: String = "",
     val fallbackProxyPassword: String = "",
+    val fallbackRawConfigPath: String? = null,
 )

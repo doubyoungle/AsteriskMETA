@@ -61,6 +61,7 @@ import ui.components.AsteriskActionButton
 import ui.components.AsteriskCancelButton
 import ui.components.AsteriskCodeActionButton
 import ui.components.AsteriskModalBottomSheet
+import ui.components.sheetBottomInsetPadding
 import ui.components.AsteriskScaffold
 import ui.components.AsteriskTopAppBar
 import ui.icons.AsteriskIcons as Icons
@@ -98,7 +99,11 @@ internal fun MihomoOverrideScriptAddSheet(
 ) {
     AsteriskModalBottomSheet(show = show, onDismissRequest = onDismiss) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .sheetBottomInsetPadding()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
@@ -255,7 +260,7 @@ internal fun MihomoScriptUrlField(
         enabled = enabled,
         label = { Text(stringResource(R.string.mihomo_profile_url)) },
         supportingText = if (invalidUrl) {
-            { Text(stringResource(R.string.mihomo_override_script_invalid_url)) }
+            { Text(stringResource(R.string.common_error_invalid_url)) }
         } else {
             null
         },

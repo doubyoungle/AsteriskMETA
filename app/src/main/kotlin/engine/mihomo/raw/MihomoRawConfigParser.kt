@@ -4,37 +4,35 @@
 package engine.mihomo.raw
 
 import engine.mihomo.MihomoControlConfig
-import engine.mihomo.MihomoYamlLoadSettings
+import engine.mihomo.loadMihomoProfileObject
 import engine.mihomo.MihomoTunCongestionControllers
 import utils.sha256Hex
 import engine.network.isCidrAddress
 import engine.network.toPortOrNull
 import engine.proxy.FlowMetadataInboundTag
-import org.snakeyaml.engine.v2.api.Load
 
 internal object MihomoRawConfigParser {
     fun parse(sourceBytes: ByteArray): MihomoRawConfigParseResult {
-        if (sourceBytes.isEmpty()) {
-            return MihomoRawConfigParseResult(sourceBytes, error = "Configuration is empty")
+        val root = try {
+            load(sourceBytes)
+        } catch (error: MihomoRawConfigStartupException) {
+            return MihomoRawConfigParseResult(error = error.message)
         }
-        val text = sourceBytes.toString(Charsets.UTF_8).removePrefix("\uFEFF")
-        val loaded = runCatching { Load(MihomoYamlLoadSettings).loadFromString(text) }
-            .getOrElse { error ->
-                return MihomoRawConfigParseResult(
-                    sourceBytes,
-                    error = "Invalid YAML: ${error.message.orEmpty()}",
-                )
-            }
-        val root = loaded as? Map<*, *>
-            ?: return MihomoRawConfigParseResult(sourceBytes, error = "YAML root must be an object")
-        return MihomoRawConfigParseResult(
-            sourceBytes = sourceBytes,
-            snapshot = parseSnapshot(root, sourceBytes.sha256Hex()),
-        )
+        return MihomoRawConfigParseResult(snapshot = parseRawSnapshot(root, sourceBytes.sha256Hex()))
+    }
+
+    fun load(sourceBytes: ByteArray): Map<String, Any?> {
+        if (sourceBytes.isEmpty()) throw MihomoRawConfigStartupException("Configuration is empty")
+        val root = try {
+            sourceBytes.decodeToString().removePrefix("\uFEFF").loadMihomoProfileObject()
+        } catch (error: Exception) {
+            throw MihomoRawConfigStartupException("Invalid YAML: ${error.message.orEmpty()}")
+        }
+        return root ?: throw MihomoRawConfigStartupException("YAML root must be an object")
     }
 }
 
-private fun parseSnapshot(root: Map<*, *>, sourceSha256: String): MihomoRawConfigSnapshot {
+internal fun parseRawSnapshot(root: Map<*, *>, sourceSha256: String): MihomoRawConfigSnapshot {
     val mode = root.stringField("mode")
     val logLevel = root.stringField("log-level")
     val ipv6 = root.booleanField("ipv6")
@@ -84,7 +82,7 @@ private fun parseApi(root: Map<*, *>): RawConfigField<MihomoRawApiConfig> {
     if (candidates.size > 1) {
         return RawConfigField(path = "external-controller", problem = "Conflicting controller endpoints")
     }
-    val (raw, path, defaultScheme) = candidates.single()
+    val [raw, path, defaultScheme] = candidates.single()
     val parsed = parseController(raw, defaultScheme)
         ?: return RawConfigField(path = path, problem = "Unsupported or invalid TCP controller endpoint")
     return RawConfigField(
@@ -162,7 +160,7 @@ private fun parseTunInbound(root: Map<*, *>): RawConfigField<MihomoRawTunInbound
     if (candidates.size > 1) {
         return RawConfigField(path = "tun / listeners[type=tun]", problem = "Conflicting TUN inbounds")
     }
-    val (path, value) = candidates.single()
+    val [path, value] = candidates.single()
     val device = value["device"]?.toString().orEmpty().trim()
     val stack = value["stack"]?.toString().orEmpty().trim().lowercase()
     val congestionController = value["congestion-controller"]?.toString().orEmpty().trim().lowercase()
@@ -262,7 +260,7 @@ private fun portSpecContains53(payload: String): Boolean =
         when (bounds.size) {
             1 -> bounds[0] == 53
             2 -> {
-                val (start, end) = bounds
+                val [start, end] = bounds
                 start != null && end != null && 53 in start..end
             }
             else -> false

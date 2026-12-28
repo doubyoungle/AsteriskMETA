@@ -5,7 +5,7 @@ package app
 
 import features.resources.runtime.ResourceAutoUpdateScheduler
 import features.resources.resourceAutoUpdateIntervalMillis
-import features.resources.ResourceFileUseCase
+import features.resources.runtime.AndroidResourceFileRepository
 import features.resources.ResourceFileUpdateCoordinator
 import features.resources.ResourceFileUpdateRequest
 import features.resources.runtime.AndroidResourceFileDownloadCancellation
@@ -34,7 +34,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import ui.feedback.AndroidToastTipNotifier
 import features.logs.AndroidCoreLogRepository
-import features.logs.AndroidAsteriskdLogRepository
 import features.logs.AndroidLogcatRepository
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -126,10 +125,9 @@ class AsteriskApplication : Application(), SingletonImageLoader.Factory {
 
     private lateinit var foregroundTracker: AppActivityForegroundTracker
 
-    private val resourceFileUseCase by lazy {
-        ResourceFileUseCase(
+    private val resourceFileRepository by lazy {
+        AndroidResourceFileRepository(
             context = this,
-            resourceFilePicker = { null },
             currentRunMode = { stateStore.state.value.runMode },
         )
     }
@@ -138,12 +136,12 @@ class AsteriskApplication : Application(), SingletonImageLoader.Factory {
             scope = appScope,
             execute = { request ->
                 when (request) {
-                    is ResourceFileUpdateRequest.BuiltIn -> resourceFileUseCase.update(
+                    is ResourceFileUpdateRequest.BuiltIn -> resourceFileRepository.update(
                         kind = request.kind,
                         source = request.source,
                         options = request.options,
                     )
-                    is ResourceFileUpdateRequest.All -> resourceFileUseCase.update(
+                    is ResourceFileUpdateRequest.All -> resourceFileRepository.update(
                         source = request.source,
                         options = request.options,
                     )
@@ -191,7 +189,9 @@ class AsteriskApplication : Application(), SingletonImageLoader.Factory {
                     } else {
                         after
                     }
-                    if (before.hasRuntimeRelevantChanges(comparable)) runningConfigurationApplier.request()
+                    if (before.hasRuntimeRelevantChanges(comparable)) {
+                        runningConfigurationApplier.request(restart = before.disableOverrides != after.disableOverrides)
+                    }
                 }
         }
     }
@@ -201,7 +201,7 @@ class AsteriskApplication : Application(), SingletonImageLoader.Factory {
      * home screen's service operation state, so the power button and this apply exclude each
      * other, and a stopped core is left alone. What was saved stays saved when the apply fails.
      */
-    private suspend fun applyConfigurationToRunningCore() {
+    private suspend fun applyConfigurationToRunningCore(restart: Boolean) {
         while (true) {
             snapshotFlow { homeServiceOperationState.isIdle() }.first { idle -> idle }
             val claimed = withContext(Dispatchers.Main.immediate) {
@@ -213,11 +213,8 @@ class AsteriskApplication : Application(), SingletonImageLoader.Factory {
         }
         try {
             val useCase = ProxyServiceUseCase(proxyEngine)
-            val current = stateStore.state.value
-            if (useCase.isRunning(current) != true) return
-            // `proxyRunning` may lag behind in a process the UI never opened; the probe is live.
-            val snapshot = current.copy(proxyRunning = true)
-            when (val result = useCase.applyConfiguration(snapshot)) {
+            val snapshot = stateStore.state.value
+            when (val result = useCase.applyConfiguration(snapshot, restart) ?: return) {
                 is ProxyServiceResult.Success -> {
                     AndroidAppLogger.info(RunningConfigurationLogTag, "Applied updated configuration")
                     // The proxy pages keep a snapshot per configuration; the core changed under it.
@@ -235,7 +232,7 @@ class AsteriskApplication : Application(), SingletonImageLoader.Factory {
                 }
                 is ProxyServiceResult.Failed -> {
                     // A failed restart may already have stopped the core, so read back what runs.
-                    useCase.isRunning(snapshot)?.let { running ->
+                    proxyEngine.isRunning(snapshot.runMode)?.let { running ->
                         stateStore.update { state -> state.copy(proxyRunning = running) }
                     }
                     val notifier = AndroidToastTipNotifier(applicationContext)
@@ -320,10 +317,22 @@ class AsteriskApplication : Application(), SingletonImageLoader.Factory {
         mihomoRuntime.bindSupervisedRestart { state ->
             val status = proxyEngine.restart(ProxyEngineStartRequest(state))
             check(status.running) { "ROOT restart did not start the core" }
+            val resolved = status.appState ?: return@bindSupervisedRestart
+            stateStore.update { current ->
+                if (current.runMode != state.runMode) return@update current
+                // Keep any port the user changed or fixed while the core was restarting.
+                val updateLocal = current.enableDynamicLocalProxyPort &&
+                    current.localProxyPort == state.localProxyPort
+                val updateControl = !current.mihomoControlPortFixed &&
+                    current.mihomoControlPort == state.mihomoControlPort
+                current.copy(
+                    localProxyPort = if (updateLocal) resolved.localProxyPort else current.localProxyPort,
+                    mihomoControlPort = if (updateControl) resolved.mihomoControlPort else current.mihomoControlPort,
+                )
+            }
         }
         AndroidLogcatRepository.initialize(applicationContext)
         AndroidCoreLogRepository.initialize(applicationContext)
-        AndroidAsteriskdLogRepository.initialize(applicationContext)
         appScope.launch {
             stateStore.state
                 .map { state ->

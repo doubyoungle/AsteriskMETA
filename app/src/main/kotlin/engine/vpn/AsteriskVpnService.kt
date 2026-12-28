@@ -25,6 +25,7 @@ import app.modes.ProxyAppListModeGlobal
 import app.modes.ProxyAppListModeWhitelist
 import androidx.core.app.NotificationCompat
 import engine.proxy.LocalProxyLoopbackAddress
+import engine.hevtun.writeConfigFile
 import engine.vpn.hevtun.HevTunRuntime
 import features.boot.VpnResumeReceiver
 import features.logs.AndroidAppLogger
@@ -36,7 +37,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import system.AndroidLauncherIcon
+import features.mihomo.ProxySelectionActivity
 import system.getInstalledApplicationsCompat
 import utils.toTrimmedNonEmptyDistinctList
 import java.io.Closeable
@@ -49,6 +50,7 @@ import kotlin.system.exitProcess
 @SuppressLint("VpnServicePolicy")
 class AsteriskVpnService : VpnService() {
     private var tunFileDescriptor: ParcelFileDescriptor? = null
+    @Volatile
     private var hevTunRuntime: HevTunRuntime? = null
     private val serviceJob = SupervisorJob()
     private val serviceScope = CoroutineScope(serviceJob + Dispatchers.IO)
@@ -72,6 +74,7 @@ class AsteriskVpnService : VpnService() {
      */
     private var latestStartId = 0
     private var latestLifecycleStartId = 0
+    @Volatile
     private var session: Closeable? = null
     private val connectivityManager: ConnectivityManager by lazy {
         getSystemService(ConnectivityManager::class.java)
@@ -259,7 +262,7 @@ class AsteriskVpnService : VpnService() {
                 PendingIntent.getActivity(
                     this,
                     0,
-                    AndroidLauncherIcon.launchIntent(this),
+                    ProxySelectionActivity.launchIntent(this),
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 ),
             )
@@ -340,11 +343,12 @@ class AsteriskVpnService : VpnService() {
     private fun startVpn(config: VpnServiceStartConfig) {
         // Keep the foreground promotion from resumeVpn() while clearing a previous session.
         stopVpn(removeForeground = false)
-        session = runCatching {
+        val currentSession = runCatching {
             VpnSession.open(this, config.localProxyOptions)
         }.getOrElse { error ->
             throw IllegalStateException(getString(R.string.error_vpn_session_unavailable), error)
         }
+        session = currentSession
         AndroidMihomoRuntime.prepareTunnel(
             context = this,
             config = config,
@@ -361,6 +365,7 @@ class AsteriskVpnService : VpnService() {
                 tunFileDescriptor = tunDescriptor,
                 markSocket = this::protect,
                 querySocketUid = this::querySocketUid,
+                onTunFailure = { handleTunFailure(currentSession) },
             )
             tunFileDescriptor = null
         } else {
@@ -368,11 +373,25 @@ class AsteriskVpnService : VpnService() {
             AndroidMihomoRuntime.startPreparedLocalProxy(
                 config = config,
             )
-            val runtime = hevTunRuntime ?: HevTunRuntime().also { hevTunRuntime = it }
-            runtime.start(hevConfig, tunFd)
+            hevConfig.writeConfigFile(config.mtu, config.ipv4Address, config.ipv6Address)
+            hevTunRuntime = HevTunRuntime().apply { start(hevConfig.configPath, tunFd) }
             AndroidAppLogger.info(LogTag, "Started Hev TUN with VPN file descriptor")
         }
         running = true
+    }
+
+    private fun handleTunFailure(failedSession: Closeable) {
+        // The native worker must return before stopVpn can join it. Serialize
+        // with service requests and ignore failures from an earlier session.
+        serviceScope.launch(Dispatchers.Main.immediate) {
+            operationMutex.withLock {
+                if (session !== failedSession) return@withLock
+                val startId = latestLifecycleStartId
+                AndroidAppLogger.warn(LogTag, "Native TUN exited unexpectedly, stopping VPN")
+                withContext(Dispatchers.IO) { stopVpn() }
+                stopSelfAfterLifecycle(startId)
+            }
+        }
     }
 
     private fun establishTun(config: VpnServiceStartConfig): ParcelFileDescriptor {
@@ -479,7 +498,9 @@ class AsteriskVpnService : VpnService() {
     }
 
     private fun stopVpn(removeForeground: Boolean = true) {
-        stopNativeRuntimes()
+        // The session is acquired before native startup, including starts that fail partway.
+        if (session != null) stopNativeRuntimes()
+        hevTunRuntime = null
         runCatching {
             tunFileDescriptor?.close()
         }.onFailure { error ->
@@ -498,11 +519,11 @@ class AsteriskVpnService : VpnService() {
 
     private fun stopNativeRuntimes() {
         val tasks = buildList {
-            add("Hev TUN" to { hevTunRuntime?.stop() })
+            hevTunRuntime?.let { runtime -> add("Hev TUN" to { runtime.stop() }) }
             add("mihomo" to { AndroidMihomoRuntime.stop(resetCore = true) })
         }
         val completion = CountDownLatch(tasks.size)
-        val threads = tasks.map { (name, action) ->
+        val threads = tasks.map { [name, action] ->
             Thread({
                 runCatching {
                     action()

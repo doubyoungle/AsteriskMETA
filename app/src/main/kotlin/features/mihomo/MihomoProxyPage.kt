@@ -3,12 +3,16 @@
 
 package features.mihomo
 
+import ui.components.AsteriskOverflowMenuButton
 import ui.components.AsteriskSearchTopAppBar
 import ui.components.AsteriskTopBarControls
 import ui.components.AsteriskDropdownMenuItem
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,12 +26,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -60,11 +64,13 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.res.stringResource
@@ -82,7 +88,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.AppServices
+import app.AppState
 import app.LocalAppServices
 import app.LocalAppStateStore
 import app.LocalIsWideScreen
@@ -107,9 +113,11 @@ import ui.components.AsteriskExpressiveCard
 import ui.components.AsteriskFilterChip
 import ui.components.AsteriskInfoChip
 import ui.components.AsteriskModalBottomSheet
+import ui.components.sheetBottomInsetPadding
 import ui.components.AsteriskPageCard
 import ui.components.AsteriskSelectionCard
 import ui.components.AsteriskTonalButton
+import ui.components.asteriskLongPressOnly
 import app.navigation.Route
 import app.navigation.MainDestination
 import engine.mihomo.MihomoProfileFactory
@@ -125,11 +133,16 @@ import engine.mihomo.runtime.MihomoProxyGroup
 import engine.mihomo.runtime.MihomoProxyNode
 import engine.mihomo.runtime.MihomoProxyNodeId
 import engine.mihomo.runtime.MihomoRuntimeState
+import engine.mihomo.runtime.MihomoRuntimeRepository
 import engine.mihomo.runtime.canStartUserDelayTest
 import engine.mihomo.runtime.canStartSharedProxyDelayTest
 import engine.mihomo.runtime.canShareProxyDelay
 import engine.mihomo.runtime.delayTestingNodeIds
 import engine.mihomo.runtime.individualDelayTests
+import features.proxy.ProxyGroupLocator
+import features.proxy.ProxySearchTypes
+import features.proxy.proxyNodeTarget
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -137,6 +150,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+import ui.feedback.AndroidToastTipNotifier
+import ui.layout.LocalAdaptiveWindow
 import ui.layout.pageContentPaddingWithCutout
 import ui.layout.pageListPadding
 import ui.theme.AsteriskMotion
@@ -169,9 +184,6 @@ private fun MihomoRuntimeState.toProxyPageRuntimeState() = MihomoProxyPageRuntim
     lastError = lastError,
 )
 
-private fun AppServices.mihomoProxyPageRuntimeSnapshot() =
-    mihomoRuntime.state.value.toProxyPageRuntimeState()
-
 private data class MihomoProviderDetectionSignature(
     val profileId: Int,
     val contentSha256: String,
@@ -190,21 +202,53 @@ fun MihomoProxyPage(
     val isWideScreen = LocalIsWideScreen.current
     val appState by LocalAppStateStore.current.collectAppState()
     val updateAppState = LocalUpdateAppState.current
-    val appContext = LocalContext.current.applicationContext
     val navigator = LocalNavigator.current
     val mainDestinationState = LocalMainDestinationState.current
     val services = LocalAppServices.current
-    val runtimeState by remember(services.mihomoRuntime) {
-        services.mihomoRuntime.state
+    MihomoProxyContent(
+        padding = padding,
+        appState = appState,
+        updateAppState = updateAppState,
+        runtime = services.mihomoRuntime,
+        appScope = services.appScope,
+        tipNotifier = services.tipNotifier,
+        isWideScreen = isWideScreen,
+        onOpenProviders = { navigator.push(Route.MihomoProviderManagement) },
+        onOpenConfigurations = {
+            mainDestinationState?.select(MainDestination.Configurations)
+                ?: navigator.push(Route.MihomoProfileList)
+        },
+    )
+}
+
+@Composable
+internal fun MihomoProxyContent(
+    padding: PaddingValues,
+    appState: AppState,
+    updateAppState: ((AppState) -> AppState) -> Unit,
+    runtime: MihomoRuntimeRepository,
+    appScope: CoroutineScope,
+    tipNotifier: AndroidToastTipNotifier,
+    isWideScreen: Boolean,
+    onOpenProviders: (() -> Unit)?,
+    onOpenConfigurations: () -> Unit,
+    topBarHeader: @Composable () -> Unit = {},
+    navigationIcon: @Composable () -> Unit = {},
+    extraActions: @Composable () -> Unit = {},
+    containerColor: Color = MaterialTheme.colorScheme.background,
+) {
+    val appContext = LocalContext.current.applicationContext
+    val initialRuntimeState = remember(runtime) { runtime.state.value.toProxyPageRuntimeState() }
+    val runtimeState by remember(runtime) {
+        runtime.state
             .map(MihomoRuntimeState::toProxyPageRuntimeState)
             .distinctUntilChanged()
-    }.collectAsState(initial = services.mihomoProxyPageRuntimeSnapshot())
+    }.collectAsState(initial = initialRuntimeState)
     val scope = rememberCoroutineScope()
-    val tipNotifier = services.tipNotifier
     val runtimeUnavailableMessage = stringResource(R.string.mihomo_proxies_runtime_unavailable)
     val selectFailedMessage = stringResource(R.string.mihomo_proxies_select_failed)
     val closeConnectionsFailedMessage = stringResource(R.string.mihomo_proxies_interrupt_connections_failed)
-    val delayFailedMessage = stringResource(R.string.mihomo_proxies_delay_failed)
+    val delayFailedMessage = stringResource(R.string.common_failed)
 
     val hasProfiles = appState.mihomoProfiles.isNotEmpty()
     val hasUsableProfile = appState.hasUsableMihomoProfile()
@@ -212,7 +256,7 @@ fun MihomoProxyPage(
     var pageRefreshInProgress by remember { mutableStateOf(false) }
     val pageRefreshOwnership = remember { MihomoProxyPageRefreshOwnership() }
     LaunchedEffect(
-        services.mihomoRuntime,
+        runtime,
         hasUsableProfile,
         appState.selectedMihomoProfileId,
         selectedProfile?.contentSha256,
@@ -227,7 +271,7 @@ fun MihomoProxyPage(
         if (hasUsableProfile) {
             pageRefreshInProgress = true
             try {
-                services.mihomoRuntime.refreshProxies(appState)
+                runtime.refreshProxies(appState)
             } finally {
                 if (pageRefreshOwnership.isCurrent(refreshId)) {
                     pageRefreshInProgress = false
@@ -257,8 +301,8 @@ fun MihomoProxyPage(
             mihomoMode = appState.mihomoMode,
         )
     }
-    LaunchedEffect(hasUsableProfile, providerDetectionSignature) {
-        hasProviders = hasUsableProfile && withContext(Dispatchers.IO) {
+    LaunchedEffect(hasUsableProfile, providerDetectionSignature, onOpenProviders != null) {
+        hasProviders = onOpenProviders != null && hasUsableProfile && withContext(Dispatchers.IO) {
             runCatching {
                 val runtimeProfile = MihomoProfileFactory.buildProfile(appContext, appState)
                 MihomoProviderMetadataCache.hasProviders(
@@ -279,11 +323,27 @@ fun MihomoProxyPage(
         !hasProfiles -> MihomoProxiesState()
         else -> runtimeProxies
     }
-    val visibleProxies = remember(proxies, appState.mihomoProxyExcludeNotSelectable) {
-        filterMihomoProxyGroups(proxies, excludeNotSelectable = appState.mihomoProxyExcludeNotSelectable)
+    val visibleGroups = remember(proxies.groups, appState.mihomoProxyExcludeNotSelectable) {
+        if (appState.mihomoProxyExcludeNotSelectable) {
+            proxies.groups.filter(::isMihomoProxyGroupSelectable)
+        } else {
+            proxies.groups
+        }
+    }
+    val visibleProxies = remember(proxies, visibleGroups) {
+        if (visibleGroups === proxies.groups) proxies else proxies.copy(groups = visibleGroups)
+    }
+    val visibleGroupStructure = remember(visibleGroups) {
+        visibleGroups.map { group -> group.name to group.all }
     }
     val runtimeAvailable = hasUsableProfile && runtimeHasProxySnapshot
-    val groupNames = visibleProxies.groups.map(MihomoProxyGroup::name)
+    val visibleGroupsByName = remember(visibleGroups) {
+        visibleGroups.associateBy(MihomoProxyGroup::name)
+    }
+    val groupNames = remember(visibleGroups) {
+        visibleGroups.map(MihomoProxyGroup::name)
+    }
+    val jumpToGroupLabel = stringResource(R.string.mihomo_proxies_jump_to_group)
     var selectedGroupName by rememberSaveable { mutableStateOf(groupNames.firstOrNull().orEmpty()) }
     val resolvedSelectedGroupName = selectedGroupName.takeIf { groupName -> groupName in groupNames }
         ?: groupNames.firstOrNull().orEmpty()
@@ -309,25 +369,37 @@ fun MihomoProxyPage(
         }
     }
     val sortProxies = if (refreshDelaySort) delaySortSnapshot ?: proxies else proxies
-    val visibleSortProxies = remember(sortProxies, appState.mihomoProxyExcludeNotSelectable) {
-        filterMihomoProxyGroups(sortProxies, excludeNotSelectable = appState.mihomoProxyExcludeNotSelectable)
-    }
+    val sortOrderKey: Any = if (delaySortEnabled) sortProxies else Unit
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    val selectedGroup = visibleProxies.groups.firstOrNull { group -> group.name == resolvedSelectedGroupName }
+    val selectedGroup = visibleGroupsByName[resolvedSelectedGroupName]
     val groupLayout = if (appState.mihomoProxyGroupLayout == MihomoProxyGroupLayoutExpandable) {
         MihomoProxyGroupLayoutExpandable
     } else {
         MihomoProxyGroupLayoutTabs
     }
+    val window = LocalAdaptiveWindow.current
+    val topBarGroup = selectedGroup?.takeIf {
+        groupLayout == MihomoProxyGroupLayoutTabs && window.hasSeparatingFold && window.height < 480.dp
+    }
     val proxyLayout = resolveMihomoProxyLayout(appState.mihomoProxyLayout, isWideScreen)
     val columns = resolveMihomoProxyColumns(proxyLayout)
+    val nodeLayout = remember(columns) { ProxyNodeLayout(columns) }
     var pendingSelections by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val selectionRequests = remember { mutableMapOf<String, Any>() }
-    var locateRequestTrigger by remember { mutableIntStateOf(0) }
+    val locator = remember(appState.selectedMihomoProfileId, groupLayout) { ProxyGroupLocator() }
+    locator.ObserveGroups(groupNames)
+    var searchResetTrigger by remember { mutableIntStateOf(0) }
     var expandedGroupNames by rememberSaveable(appState.selectedMihomoProfileId) {
         mutableStateOf<Set<String>>(emptySet())
     }
     val keyword = searchQuery.trim()
+    // Keep member lists live while insulating list sorting from ~100 ms delay-only batches.
+    val visibleSearchMetadataKey: Any = if (keyword.isEmpty()) {
+        Unit
+    } else {
+        val types = remember { ProxySearchTypes<MihomoProxyNodeId, MihomoProxyNode>(MihomoProxyNode::type) }
+        remember(visibleProxies.nodeById) { types.snapshot(visibleProxies.nodeById) }
+    }
     var searchCollapsedGroupNames by remember(appState.selectedMihomoProfileId, keyword) {
         mutableStateOf<Set<String>>(emptySet())
     }
@@ -339,8 +411,8 @@ fun MihomoProxyPage(
         )
     }
 
-    LaunchedEffect(resolvedSelectedGroupName, services.mihomoRuntime) {
-        services.mihomoRuntime.focusDelayTestGroup(resolvedSelectedGroupName.takeIf(String::isNotBlank))
+    LaunchedEffect(resolvedSelectedGroupName, runtime) {
+        runtime.focusDelayTestGroup(resolvedSelectedGroupName.takeIf(String::isNotBlank))
     }
 
     LaunchedEffect(groupNames) {
@@ -403,8 +475,8 @@ fun MihomoProxyPage(
         val request = Any()
         selectionRequests[group.name] = request
         // Finish the DNS transaction even if this page leaves composition.
-        services.appScope.launch(Dispatchers.Main.immediate) {
-            services.mihomoRuntime.selectProxy(appState, group.name, node.name)
+        appScope.launch(Dispatchers.Main.immediate) {
+            runtime.selectProxy(appState, group.name, node.name)
                 .onSuccess {
                     if (selectionRequests[group.name] === request) {
                         pendingSelections = pendingSelections - group.name
@@ -413,8 +485,8 @@ fun MihomoProxyPage(
                     if (appState.mihomoProxyInterruptConnections && appState.proxyRunning) {
                         // Selection has already been applied locally; connection cleanup must not
                         // delay its feedback or participate in delay-test/sort orchestration.
-                        services.appScope.launch(Dispatchers.Main.immediate) {
-                            services.mihomoRuntime.closeConnectionsForGroup(appState, group.name)
+                        appScope.launch(Dispatchers.Main.immediate) {
+                            runtime.closeConnectionsForGroup(appState, group.name)
                                 .onFailure { error ->
                                     tipNotifier.showError(error, closeConnectionsFailedMessage)
                                 }
@@ -440,7 +512,7 @@ fun MihomoProxyPage(
     fun testProxy(node: MihomoProxyNode) {
         if (!requireRuntime() || !canTestProxy(node) || node.id in runtimeState.nodeDelayTesting) return
         scope.launch {
-            services.mihomoRuntime.testProxyDelay(appState, node.id)
+            runtime.testProxyDelay(appState, node.id)
                 .onFailure { error -> tipNotifier.showError(error, delayFailedMessage) }
         }
     }
@@ -456,24 +528,66 @@ fun MihomoProxyPage(
     fun testGroup(group: MihomoProxyGroup) {
         if (!requireRuntime() || !canStartGroupTest(group)) return
         scope.launch {
-            services.mihomoRuntime.testGroupDelay(appState, group.name, appState.connectionTestUrl)
+            runtime.testGroupDelay(appState, group.name, appState.connectionTestUrl)
                 .onFailure { error -> tipNotifier.showError(error, delayFailedMessage) }
         }
     }
 
+    fun clearSearchForJump(name: String): Boolean {
+        val group = visibleGroupsByName[name] ?: return false
+        val current = (pendingSelections[name] ?: group.now).takeIf(String::isNotBlank)
+        if (!shouldClearSearchForProxyGroupJump(groupLayout, searchQuery, group, current, visibleProxies)) {
+            return false
+        }
+        searchQuery = ""
+        searchResetTrigger++
+        return true
+    }
+
+    fun jumpToProxyGroup(group: MihomoProxyGroup) {
+        clearSearchForJump(group.name)
+        selectedGroupName = group.name
+        if (groupLayout == MihomoProxyGroupLayoutExpandable) {
+            expandedGroupNames = expandedGroupNames + group.name
+            searchCollapsedGroupNames = searchCollapsedGroupNames - group.name
+        }
+        locator.locate(group.name, jumpQuery = searchQuery)
+    }
+
     AsteriskScaffold(
+        containerColor = containerColor,
         topBar = {
             Column {
+                topBarHeader()
                 AsteriskSearchTopAppBar(
                     query = searchQuery,
-                    onQueryChange = { searchQuery = it },
+                    onQueryChange = { query ->
+                        if (searchQuery != query) {
+                            searchQuery = query
+                            locator.cancel()
+                        }
+                    },
                     placeholder = stringResource(R.string.mihomo_proxies_search),
                     searchAvailable = hasProfiles,
+                    searchResetTrigger = searchResetTrigger,
                     title = { Text(stringResource(R.string.mihomo_proxies_title)) },
+                    navigationIcon = navigationIcon,
+                    beforeSearch = {
+                        if (topBarGroup != null) {
+                            ProxyGroupActions(
+                                canLocate = (pendingSelections[topBarGroup.name] ?: topBarGroup.now).isNotBlank(),
+                                testing = topBarGroup.name in runtimeState.groupDelayTesting,
+                                delayTestEnabled = runtimeAvailable && canStartGroupTest(topBarGroup),
+                                onLocate = { locator.locate(topBarGroup.name) },
+                                onDelayTest = { testGroup(topBarGroup) },
+                            )
+                        }
+                    },
                     actions = {
-                        if (hasProviders) {
+                        extraActions()
+                        if (hasProviders && onOpenProviders != null) {
                             IconButton(
-                                onClick = { navigator.push(Route.MihomoProviderManagement) },
+                                onClick = onOpenProviders,
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.FolderOpen,
@@ -518,8 +632,11 @@ fun MihomoProxyPage(
                         ProxyGroupTabs(
                             groups = visibleProxies.groups,
                             selectedGroupName = resolvedSelectedGroupName,
-                            onSelectedGroupNameChange = { selectedGroupName = it },
-                            onReselectCurrentGroup = { locateRequestTrigger++ },
+                            onSelectedGroupNameChange = { groupName ->
+                                locator.cancel()
+                                selectedGroupName = groupName
+                            },
+                            onReselectCurrentGroup = { locator.locate(resolvedSelectedGroupName) },
                         )
                     }
                 }
@@ -533,18 +650,21 @@ fun MihomoProxyPage(
         )
         val expandable = groupLayout == MihomoProxyGroupLayoutExpandable &&
             hasProfiles && visibleProxies.groups.isNotEmpty()
-        val listPadding = pageListPadding(contentPadding, bottomExtra = if (expandable) 12.dp else 104.dp)
+        val floatingGroup = selectedGroup?.takeUnless { expandable || topBarGroup != null }
+        val listPadding = pageListPadding(contentPadding, bottomExtra = if (floatingGroup == null) 12.dp else 104.dp)
 
         Box {
             if (expandable) {
                 val sections = remember(
-                    visibleSortProxies,
+                    visibleGroupStructure,
+                    visibleSearchMetadataKey,
+                    sortOrderKey,
                     keyword,
                     appState.mihomoProxySort,
                 ) {
                     reduceMihomoProxyGroupSections(
-                        proxies = visibleSortProxies,
-                        sortProxies = visibleSortProxies,
+                        proxies = visibleProxies,
+                        sortProxies = sortProxies,
                         query = keyword,
                         sort = appState.mihomoProxySort,
                     )
@@ -559,33 +679,30 @@ fun MihomoProxyPage(
                 LaunchedEffect(keyword) {
                     if (previousKeyword != keyword) {
                         previousKeyword = keyword
-                        gridState.scrollToItem(0)
+                        if (locator.pendingGroup == null) gridState.scrollToItem(0)
                     }
                 }
-                var handledLocateRequest by remember { mutableIntStateOf(locateRequestTrigger) }
-                LaunchedEffect(locateRequestTrigger) {
-                    if (handledLocateRequest == locateRequestTrigger) return@LaunchedEffect
-                    handledLocateRequest = locateRequestTrigger
-                    var itemIndex = 0
-                    for ((group, nodes) in sections) {
-                        if (group.name == selectedGroupName) {
-                            val currentName = pendingSelections[group.name] ?: group.now
-                            val nodeIndex = nodes.indexOfFirst { it.name == currentName }
-                            if (nodeIndex >= 0) {
-                                gridState.animateScrollToItem(itemIndex + 1 + (nodeIndex / columns) * columns)
-                            }
-                            break
-                        }
-                        itemIndex += 1 + if (isExpanded(group)) nodes.size.coerceAtLeast(1) else 0
-                    }
+                locator.ObserveGrid(
+                    grid = gridState,
+                    columns = columns,
+                    query = searchQuery,
+                    clearSearchIfNeeded = ::clearSearchForJump,
+                ) { name ->
+                    resolveExpandableProxyLocateTarget(
+                        sections = sections,
+                        targetGroupName = name,
+                        currentNodeName = pendingSelections[name] ?: visibleGroupsByName[name]?.now,
+                        columns = columns,
+                        isExpanded = ::isExpanded,
+                    )
                 }
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(columns),
                     state = gridState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = listPadding,
-                    verticalArrangement = Arrangement.spacedBy(MihomoProxyNodeGridSpacing),
-                    horizontalArrangement = Arrangement.spacedBy(MihomoProxyNodeGridSpacing),
+                    verticalArrangement = Arrangement.spacedBy(nodeLayout.rowSpacing),
+                    horizontalArrangement = Arrangement.spacedBy(nodeLayout.columnSpacing),
                 ) {
                     if (sections.isEmpty()) {
                         item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
@@ -593,7 +710,7 @@ fun MihomoProxyPage(
                         }
                     }
                     sections.forEach { section ->
-                        val group = visibleProxies.groups.firstOrNull { it.name == section.group.name } ?: section.group
+                        val group = visibleGroupsByName[section.group.name] ?: section.group
                         val nodes = section.nodes
                         val expanded = isExpanded(group)
                         val currentName = pendingSelections[group.name] ?: group.now
@@ -612,6 +729,7 @@ fun MihomoProxyPage(
                                 testingTotal = groupProgress?.total ?: 0,
                                 delayTestEnabled = runtimeAvailable && canStartGroupTest(group),
                                 canLocate = nodes.any { it.name == currentName },
+                                pulseHighlightId = locator.highlightId(group.name),
                                 onToggle = {
                                     selectedGroupName = group.name
                                     if (keyword.isNotEmpty()) {
@@ -626,7 +744,7 @@ fun MihomoProxyPage(
                                     selectedGroupName = group.name
                                     expandedGroupNames = expandedGroupNames + group.name
                                     searchCollapsedGroupNames = searchCollapsedGroupNames - group.name
-                                    locateRequestTrigger++
+                                    locator.locate(group.name)
                                 },
                                 onDelayTest = { testGroup(group) },
                                 modifier = Modifier.animateItem(
@@ -675,16 +793,20 @@ fun MihomoProxyPage(
                                     label = "proxy-delay-sort-slot",
                                 ) { displayedId ->
                                     val node = proxies.node(displayedId)
+                                    val jumpTargetGroup = resolveJumpTargetProxyGroup(node.id, visibleGroupsByName)
                                     MihomoProxyNodeCard(
                                         node = node,
                                         selected = isMihomoProxyNodeCurrent(group, node.name, pendingSelections),
                                         selectionEnabled = isMihomoProxyGroupSelectable(group) && runtimeAvailable,
                                         delayTestEnabled = runtimeAvailable && canTestProxy(node),
-                                        compact = columns > 1,
+                                        layout = nodeLayout,
                                         testing = testingTarget == MihomoDelayTarget.Node(node.id) ||
                                             node.id in allTestingPending,
+                                        pulseHighlightId = locator.highlightId(group.name, node.name),
                                         onSelect = { selectProxy(group, node) },
                                         onDelayTest = { testProxy(node) },
+                                        onLongClick = jumpTargetGroup?.let { target -> { jumpToProxyGroup(target) } },
+                                        onLongClickLabel = jumpTargetGroup?.let { jumpToGroupLabel },
                                         modifier = Modifier.fillMaxWidth(),
                                     )
                                 }
@@ -692,49 +814,44 @@ fun MihomoProxyPage(
                         }
                     }
                 }
-            } else HorizontalPager(
+            } else MihomoProxyGroupPager(
                 state = groupPagerState,
                 modifier = Modifier.fillMaxSize(),
-                verticalAlignment = Alignment.Top,
+                onUserDragStart = { locator.cancel() },
             ) { page ->
                 val group = visibleProxies.groups.getOrNull(page)
-                val sortGroup = visibleSortProxies.groups.firstOrNull { it.name == group?.name }
+                val groupStructure = remember(group?.name, group?.all) {
+                    group?.let { current -> current.name to current.all }
+                }
                 val pageNodes = remember(
-                    sortGroup,
-                    visibleSortProxies,
-                    searchQuery,
+                    groupStructure,
+                    visibleSearchMetadataKey,
+                    sortOrderKey,
+                    keyword,
                     appState.mihomoProxySort,
                 ) {
                     reduceMihomoProxyNodeNames(
-                        group = sortGroup,
-                        proxies = visibleSortProxies,
-                        sortProxies = visibleSortProxies,
-                        query = searchQuery,
+                        group = group,
+                        proxies = visibleProxies,
+                        sortProxies = sortProxies,
+                        query = keyword,
                         sort = resolveMihomoProxySort(appState.mihomoProxySort),
                     )
                 }
                 val pageGridState = rememberLazyGridState()
                 val selectedNodeName = (pendingSelections[group?.name] ?: group?.now)
                     .orEmpty().takeIf(String::isNotBlank)
-                var handledLocateRequest by remember { mutableIntStateOf(locateRequestTrigger) }
-
-                LaunchedEffect(locateRequestTrigger) {
-                    if (handledLocateRequest == locateRequestTrigger) return@LaunchedEffect
-                    handledLocateRequest = locateRequestTrigger
-                    if (groupPagerState.currentPage != page || selectedNodeName == null) return@LaunchedEffect
-                    val selectedIndex = pageNodes.indexOfFirst { nodeId -> nodeId.name == selectedNodeName }
-                    if (selectedIndex < 0) return@LaunchedEffect
-                    val targetItemIndex = (selectedIndex / columns) * columns
-                    val firstVisible = pageGridState.firstVisibleItemIndex
-                    if (kotlin.math.abs(firstVisible - targetItemIndex) > 12) {
-                        val preIndex = if (targetItemIndex > firstVisible) {
-                            (targetItemIndex - columns).coerceAtLeast(0)
-                        } else {
-                            (targetItemIndex + columns).coerceAtMost(pageNodes.lastIndex)
-                        }
-                        pageGridState.scrollToItem(preIndex)
-                    }
-                    pageGridState.animateScrollToItem(targetItemIndex)
+                locator.ObserveGrid(
+                    grid = pageGridState,
+                    columns = columns,
+                    query = searchQuery,
+                    clearSearchIfNeeded = ::clearSearchForJump,
+                    pager = groupPagerState,
+                    page = page,
+                    pageGroup = group?.name,
+                ) {
+                    val index = pageNodes.indexOfFirst { it.name == selectedNodeName }
+                    if (index < 0) null else proxyNodeTarget(0, index, columns, pageNodes[index].name)
                 }
 
                 Box(Modifier.fillMaxSize()) {
@@ -743,8 +860,8 @@ fun MihomoProxyPage(
                         state = pageGridState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = listPadding,
-                        verticalArrangement = Arrangement.spacedBy(MihomoProxyNodeGridSpacing),
-                        horizontalArrangement = Arrangement.spacedBy(MihomoProxyNodeGridSpacing),
+                        verticalArrangement = Arrangement.spacedBy(nodeLayout.rowSpacing),
+                        horizontalArrangement = Arrangement.spacedBy(nodeLayout.columnSpacing),
                     ) {
                         if (group == null) {
                             item(
@@ -760,10 +877,7 @@ fun MihomoProxyPage(
                                     MihomoProxyEmptyCard()
                                 } else {
                                     MihomoProxyNoConfigurationCard(
-                                        onAddConfiguration = {
-                                            mainDestinationState?.select(MainDestination.Configurations)
-                                                ?: navigator.push(Route.MihomoProfileList)
-                                        },
+                                        onAddConfiguration = onOpenConfigurations,
                                     )
                                 }
                             }
@@ -796,6 +910,7 @@ fun MihomoProxyPage(
                                 ) { displayedId ->
                                     val node = proxies.node(displayedId)
                                     val selectionEnabled = isMihomoProxyGroupSelectable(group) && runtimeAvailable
+                                    val jumpTargetGroup = resolveJumpTargetProxyGroup(node.id, visibleGroupsByName)
                                     MihomoProxyNodeCard(
                                         modifier = Modifier.fillMaxWidth(),
                                         node = node,
@@ -806,11 +921,14 @@ fun MihomoProxyPage(
                                         ),
                                         selectionEnabled = selectionEnabled,
                                         delayTestEnabled = runtimeAvailable && canTestProxy(node),
-                                        compact = columns > 1,
+                                        layout = nodeLayout,
                                         testing = testingTarget == MihomoDelayTarget.Node(node.id) ||
                                             node.id in allTestingPending,
+                                        pulseHighlightId = locator.highlightId(group.name, node.name),
                                         onSelect = { selectProxy(group, node) },
                                         onDelayTest = { testProxy(node) },
+                                        onLongClick = jumpTargetGroup?.let { target -> { jumpToProxyGroup(target) } },
+                                        onLongClickLabel = jumpTargetGroup?.let { jumpToGroupLabel },
                                     )
                                 }
                             }
@@ -826,7 +944,7 @@ fun MihomoProxyPage(
                         .padding(top = contentPadding.calculateTopPadding()),
                 )
             }
-            selectedGroup?.takeIf { !expandable }?.let { group ->
+            floatingGroup?.let { group ->
                 val groupProgress = runtimeState.groupDelayTesting[group.name]
                 MihomoDelayToolbar(
                     enabled = runtimeAvailable && canStartGroupTest(group),
@@ -834,12 +952,34 @@ fun MihomoProxyPage(
                     testingCompleted = groupProgress?.completed ?: 0,
                     testingTotal = groupProgress?.total ?: 0,
                     canLocate = (pendingSelections[group.name] ?: group.now).isNotBlank(),
-                    onLocate = { locateRequestTrigger++ },
+                    onLocate = { locator.locate(group.name) },
                     onDelayTest = { testGroup(group) },
                     bottomPadding = contentPadding.calculateBottomPadding(),
                     modifier = Modifier
                         .align(Alignment.BottomEnd),
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProxyGroupActions(
+    canLocate: Boolean,
+    testing: Boolean,
+    delayTestEnabled: Boolean,
+    onLocate: () -> Unit,
+    onDelayTest: () -> Unit,
+) {
+    IconButton(onClick = onLocate, enabled = canLocate, modifier = Modifier.size(48.dp)) {
+        Icon(Icons.Rounded.MyLocation, stringResource(R.string.mihomo_proxies_locate_selected))
+    }
+    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+        if (testing) {
+            CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+        } else {
+            IconButton(onClick = onDelayTest, enabled = delayTestEnabled) {
+                Icon(Icons.Rounded.Speed, stringResource(R.string.mihomo_proxies_group_test))
             }
         }
     }
@@ -859,18 +999,21 @@ private fun MihomoProxyGroupCard(
     onLocate: () -> Unit,
     onDelayTest: () -> Unit,
     modifier: Modifier = Modifier,
+    pulseHighlightId: Long = 0L,
 ) {
     val expansionState = stringResource(
-        if (expanded) R.string.mihomo_proxies_group_expanded else R.string.mihomo_proxies_group_collapsed,
+        if (expanded) R.string.common_expanded else R.string.common_collapsed,
     )
     AsteriskExpressiveCard(
-        expanded = expanded,
         selected = expanded,
         onClick = onToggle,
-        modifier = modifier.fillMaxWidth().semantics {
-            role = Role.Button
-            stateDescription = expansionState
-        },
+        highlightTrigger = pulseHighlightId,
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics {
+                role = Role.Button
+                stateDescription = expansionState
+            },
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -912,22 +1055,13 @@ private fun MihomoProxyGroupCard(
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = onLocate,
-                    enabled = canLocate,
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Icon(Icons.Rounded.MyLocation, stringResource(R.string.mihomo_proxies_locate_selected))
-                }
-                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    if (testing) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-                    } else {
-                        IconButton(onClick = onDelayTest, enabled = delayTestEnabled) {
-                            Icon(Icons.Rounded.Speed, stringResource(R.string.mihomo_proxies_group_test))
-                        }
-                    }
-                }
+                ProxyGroupActions(
+                    canLocate = canLocate,
+                    testing = testing,
+                    delayTestEnabled = delayTestEnabled,
+                    onLocate = onLocate,
+                    onDelayTest = onDelayTest,
+                )
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                     AsteriskExpansionIndicator(expanded = expanded)
                 }
@@ -1041,6 +1175,7 @@ private fun ProxyGroupTabs(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
+                .sheetBottomInsetPadding()
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -1123,9 +1258,10 @@ private fun MihomoProxyOptionsMenu(
     val menuSizeMotion = AsteriskMotion.fastSpatial<IntSize>()
     val menuEffectsMotion = AsteriskMotion.fastEffects<Float>()
     Box {
-        IconButton(onClick = { expanded = true }) {
-            Icon(Icons.Rounded.MoreVert, stringResource(R.string.mihomo_proxies_options))
-        }
+        AsteriskOverflowMenuButton(
+            onClick = { expanded = true },
+            contentDescription = stringResource(R.string.mihomo_proxies_options),
+        )
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = dismissMenu,
@@ -1227,7 +1363,7 @@ private fun MihomoProxyOptionsMenu(
                     listOf(
                         MihomoProxyGroupLayoutTabs to R.string.mihomo_proxies_option_group_layout_tabs,
                         MihomoProxyGroupLayoutExpandable to R.string.mihomo_proxies_option_group_layout_expandable,
-                    ).forEach { (value, label) ->
+                    ).forEach { [value, label] ->
                         AsteriskDropdownMenuItem(
                             text = stringResource(label),
                             selected = groupLayout == value,
@@ -1267,7 +1403,7 @@ private fun MihomoProxyOptionsMenu(
                             R.string.mihomo_proxies_option_layout_multiple,
                             Icons.Rounded.GridView,
                         ),
-                    ).forEach { (value, label, _) ->
+                    ).forEach { [value, label, _] ->
                         AsteriskDropdownMenuItem(
                             text = stringResource(label),
                             selected = layout == value,
@@ -1302,7 +1438,7 @@ private fun MihomoProxyOptionsMenu(
                             R.string.mihomo_proxies_option_sort_delay,
                             Icons.Rounded.Speed,
                         ),
-                    ).forEach { (value, label, _) ->
+                    ).forEach { [value, label, _] ->
                         AsteriskDropdownMenuItem(
                             text = stringResource(label),
                             selected = sort == value,
@@ -1335,25 +1471,30 @@ private fun MihomoProxyNodeCard(
     selected: Boolean,
     selectionEnabled: Boolean,
     delayTestEnabled: Boolean,
-    compact: Boolean,
+    layout: ProxyNodeLayout,
     testing: Boolean,
     onSelect: () -> Unit,
     onDelayTest: () -> Unit,
     modifier: Modifier = Modifier,
+    pulseHighlightId: Long = 0L,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
 ) {
+    val compact = layout.compact
+    val titleStyle = if (compact) {
+        MaterialTheme.typography.titleSmall.copy(
+            fontSize = 13.sp,
+            lineHeight = 17.sp,
+        )
+    } else {
+        MaterialTheme.typography.titleMedium
+    }
+    val titleLineHeight = with(LocalDensity.current) { titleStyle.lineHeight.toDp() }
     val content: @Composable () -> Unit = {
         Column(
-            modifier = Modifier.fillMaxSize().padding(MihomoProxyNodeCardPadding),
+            modifier = Modifier.fillMaxSize().padding(layout.cardPadding),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            val titleStyle = if (compact) {
-                MaterialTheme.typography.titleSmall.copy(
-                    fontSize = 13.sp,
-                    lineHeight = 17.sp,
-                )
-            } else {
-                MaterialTheme.typography.titleMedium
-            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top,
@@ -1369,11 +1510,10 @@ private fun MihomoProxyNodeCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (selected) {
-                    val titleLineHeight = with(LocalDensity.current) { titleStyle.lineHeight.toDp() }
                     // Center the icon on the title's first line.
                     Box(
                         modifier = Modifier
-                            .padding(end = mihomoProxyNodeSelectedIconEndInset(titleLineHeight))
+                            .padding(end = layout.selectedIconEndInset(titleLineHeight))
                             .height(titleLineHeight),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -1394,18 +1534,23 @@ private fun MihomoProxyNodeCard(
                 selected = selected,
                 testing = testing,
                 enabled = delayTestEnabled,
-                compact = compact,
+                layout = layout,
                 onClick = onDelayTest,
+                onLongClick = onLongClick,
+                onLongClickLabel = onLongClickLabel,
             )
         }
     }
     val cardModifier = modifier
-        .height(if (compact) MihomoProxyNodeCompactCardHeight else MihomoProxyNodeCardHeight)
+        .height(layout.cardHeight(titleLineHeight))
         .semantics { this.selected = selected }
     AsteriskSelectionCard(
         selected = selected,
         enabled = selectionEnabled,
         onClick = onSelect,
+        onLongClick = onLongClick,
+        onLongClickLabel = onLongClickLabel,
+        highlightTrigger = pulseHighlightId,
         modifier = cardModifier,
     ) {
         content()
@@ -1421,30 +1566,57 @@ private fun ProtocolDelayLine(
     selected: Boolean,
     testing: Boolean,
     enabled: Boolean,
-    compact: Boolean,
+    layout: ProxyNodeLayout,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
 ) {
+    val compact = layout.compact
     val delayText = when {
         testing -> ""
-        delayStatus == MihomoDelayStatus.Timeout -> stringResource(R.string.mihomo_proxies_delay_timeout)
-        delayStatus == MihomoDelayStatus.Failed -> stringResource(R.string.mihomo_proxies_delay_failed)
+        delayStatus == MihomoDelayStatus.Timeout -> stringResource(R.string.common_timeout)
+        delayStatus == MihomoDelayStatus.Failed -> stringResource(R.string.common_failed)
         delayStatus == null || delay == null -> stringResource(R.string.mihomo_proxies_delay_not_tested)
-        else -> "$delay ms"
+        else -> stringResource(R.string.monitor_milliseconds, delay)
     }.trim()
     val viewConfiguration = LocalViewConfiguration.current
     val chipTouchTargetViewConfiguration = remember(viewConfiguration) {
         object : ViewConfiguration by viewConfiguration {
-            override val minimumTouchTargetSize = DpSize(24.dp, 24.dp)
+            override val minimumTouchTargetSize = DpSize.Zero
         }
     }
     CompositionLocalProvider(LocalViewConfiguration provides chipTouchTargetViewConfiguration) {
+        val interactionModifier = when {
+            onLongClick != null && enabled && !testing -> Modifier.combinedClickable(
+                enabled = true,
+                onClick = onClick,
+                onLongClick = onLongClick,
+                onLongClickLabel = onLongClickLabel,
+                hapticFeedbackEnabled = true,
+            )
+            onLongClick != null -> {
+                val delayInteractionSource = remember { MutableInteractionSource() }
+                val currentOnLongClick = rememberUpdatedState(onLongClick)
+                val hapticFeedback = LocalHapticFeedback.current
+                Modifier.asteriskLongPressOnly(
+                    interactionSource = delayInteractionSource,
+                    indication = LocalIndication.current,
+                    onLongClickLabel = onLongClickLabel,
+                    hapticFeedback = hapticFeedback,
+                    onLongClickState = currentOnLongClick,
+                )
+            }
+            else -> Modifier.clickable(enabled = enabled, onClick = { if (!testing) onClick() })
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(24.dp)
+                // Center the chip in the footer and limit the tap area and ripple to its height.
+                .height(layout.delaySlotHeight)
+                .wrapContentHeight()
                 .clip(ui.theme.AsteriskShapeTokens.Pill)
                 // Keep the delay hit target while testing; a second tap must never select the card.
-                .clickable(enabled = enabled, onClick = { if (!testing) onClick() }),
+                .then(interactionModifier),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1456,6 +1628,7 @@ private fun ProtocolDelayLine(
                     text = protocol.displayMihomoProtocolName(compact = compact),
                     modifier = Modifier.weight(1f, fill = false),
                     emphasized = selected,
+                    horizontalPadding = layout.chipPadding,
                     textStyle = if (compact) {
                         MaterialTheme.typography.labelSmall.copy(
                             fontSize = 10.sp,
@@ -1477,7 +1650,7 @@ private fun ProtocolDelayLine(
                 }
             }
             Box(
-                modifier = Modifier.padding(end = 8.dp).height(24.dp),
+                modifier = Modifier.padding(end = layout.delayEndPadding),
                 contentAlignment = Alignment.CenterEnd,
             ) {
                 if (testing) {
@@ -1587,23 +1760,36 @@ private fun MihomoProxyLoadingCard() {
 }
 
 private const val MihomoDelaySortRefreshMillis = 3_000L
-private val MihomoProxyNodeCardHeight = 112.dp
-
-// Compact (multi-column) cards fit a two-line title, a 2dp gap and the 28dp protocol/delay line.
-private val MihomoProxyNodeCompactCardHeight = 90.dp
-private val MihomoProxyNodeCardTopPadding = 14.dp
-private val MihomoProxyNodeCardHorizontalPadding = 10.dp
-private val MihomoProxyNodeCardPadding = PaddingValues(
-    start = MihomoProxyNodeCardHorizontalPadding,
-    top = MihomoProxyNodeCardTopPadding,
-    end = MihomoProxyNodeCardHorizontalPadding,
-    bottom = 10.dp,
-)
 private val MihomoProxyNodeSelectedIconSize = 20.dp
 
-// The selected icon is centered on the title's first line; this end inset keeps it
-// as far from the card's end edge as from its top edge.
-private fun mihomoProxyNodeSelectedIconEndInset(titleLineHeight: Dp): Dp =
-    (MihomoProxyNodeCardTopPadding - MihomoProxyNodeCardHorizontalPadding +
-        (titleLineHeight - MihomoProxyNodeSelectedIconSize) / 2).coerceAtLeast(0.dp)
-private val MihomoProxyNodeGridSpacing = 12.dp
+private class ProxyNodeLayout(columns: Int) {
+    val compact = columns > 1
+    val rowSpacing = if (compact) 10.dp else 12.dp
+    val columnSpacing = if (compact) 8.dp else 12.dp
+    private val topPadding = if (compact) 10.dp else 14.dp
+    private val endPadding = 10.dp
+    val cardPadding = PaddingValues(
+        start = if (columns == 2) 12.dp else 10.dp,
+        top = topPadding,
+        end = endPadding,
+        bottom = if (columns >= 3) 8.dp else 10.dp,
+    )
+    val chipPadding = if (columns >= 3) 4.dp else 6.dp
+    val delaySlotHeight = 24.dp
+    val delayEndPadding = when (columns) {
+        1 -> 8.dp
+        2 -> 2.dp
+        else -> 0.dp
+    }
+
+    // Split 14dp around the 24dp footer: 4/10dp in two columns, 6/8dp in three.
+    fun cardHeight(titleLineHeight: Dp): Dp = if (compact) {
+        maxOf(82.dp, topPadding + titleLineHeight * 2 + delaySlotHeight + 14.dp)
+    } else {
+        112.dp
+    }
+
+    fun selectedIconEndInset(titleLineHeight: Dp): Dp =
+        (topPadding - endPadding + (titleLineHeight - MihomoProxyNodeSelectedIconSize) / 2)
+            .coerceAtLeast(0.dp)
+}

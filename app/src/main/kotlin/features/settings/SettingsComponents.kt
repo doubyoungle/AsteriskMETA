@@ -69,7 +69,6 @@ internal fun ArrowPreference(
     icon: ImageVector = Icons.Rounded.Tune,
     enabled: Boolean = true,
     accent: IconAccent = IconAccent.Surface,
-    optionText: List<String> = emptyList(),
 ) = SettingsActionRow(
     title = title,
     summary = summary,
@@ -77,7 +76,6 @@ internal fun ArrowPreference(
     onClick = onClick,
     enabled = enabled,
     accent = accent,
-    optionText = optionText,
 )
 
 @Composable
@@ -169,9 +167,8 @@ internal fun SettingsActionRow(
     accent: IconAccent = IconAccent.Surface,
     horizontalPadding: Dp = 16.dp,
     showNavigationIcon: Boolean = true,
-    optionText: List<String> = emptyList(),
 ) {
-    if (!settingsRowMatchesQuery(title, summary, value, optionText)) return
+    if (!matchesSettingsQuery(title, summary, LocalSettingsSearchQuery.current)) return
     val rowAlpha by animateFloatAsState(
         targetValue = if (enabled) 1f else 0.38f,
         animationSpec = AsteriskMotion.fastEffects(),
@@ -212,7 +209,7 @@ internal fun SettingsSwitchRow(
     enabled: Boolean = true,
     accent: IconAccent = IconAccent.Surface,
 ) {
-    if (!settingsRowMatchesQuery(title, summary, checked.toString())) return
+    if (!matchesSettingsQuery(title, summary, LocalSettingsSearchQuery.current)) return
     SettingsRow(
         accent = accent,
         title = title,
@@ -246,7 +243,7 @@ internal fun SettingsDropdownRow(
     if (items.isEmpty()) return
     val safeIndex = selectedIndex.coerceIn(items.indices)
     val value = items[safeIndex]
-    if (!settingsRowMatchesQuery(title, summary, value, items)) return
+    if (!matchesSettingsQuery(title, summary, LocalSettingsSearchQuery.current)) return
     var expanded by remember { mutableStateOf(false) }
     Box(modifier = modifier.fillMaxWidth()) {
         SettingsRow(
@@ -289,7 +286,7 @@ internal fun SettingsReadOnlyRow(
     summary: String = "",
     accent: IconAccent = IconAccent.Surface,
 ) {
-    if (!settingsRowMatchesQuery(title, summary, value)) return
+    if (!matchesSettingsQuery(title, summary, LocalSettingsSearchQuery.current)) return
     SettingsRow(
         accent = accent,
         title = title,
@@ -369,16 +366,6 @@ private fun SettingsRow(
 }
 
 @Composable
-internal fun settingsRowMatchesQuery(
-    title: String,
-    summary: String,
-    value: String,
-    optionText: List<String> = emptyList(),
-): Boolean =
-    SettingsSearchItem(SettingsSectionId.Apps, title, summary, value, optionText)
-        .matchesSettingsQuery(LocalSettingsSearchQuery.current)
-
-@Composable
 internal fun localProxySettingsSummary(
     runMode: Int,
     port: String,
@@ -386,13 +373,8 @@ internal fun localProxySettingsSummary(
     transparentProxyPort: String,
     bpf2SocksBridgePort: String,
     socks5ProxyPort: String,
+    includeLocalProxy: Boolean,
 ): String {
-    val summary = if (listenAllInterfaces) {
-        stringResource(R.string.settings_local_proxy_summary_all_interfaces)
-    } else {
-        stringResource(R.string.settings_local_proxy_summary_fixed)
-    }
-    val localProxySummary = summary.formatTemplate("port" to port)
     val inboundProxySummary = when (runMode) {
         RunModeTproxy -> stringResource(R.string.settings_local_proxy_summary_tproxy)
             .formatTemplate("port" to transparentProxyPort)
@@ -402,5 +384,12 @@ internal fun localProxySettingsSummary(
             .formatTemplate("bridgePort" to bpf2SocksBridgePort, "socksPort" to socks5ProxyPort)
         else -> ""
     }
+    if (!includeLocalProxy) return inboundProxySummary
+    val summary = if (listenAllInterfaces) {
+        stringResource(R.string.settings_local_proxy_summary_all_interfaces)
+    } else {
+        stringResource(R.string.settings_local_proxy_summary_fixed)
+    }
+    val localProxySummary = summary.formatTemplate("port" to port)
     return listOf(inboundProxySummary, localProxySummary).filter(String::isNotBlank).joinToString("，")
 }

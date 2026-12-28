@@ -19,6 +19,7 @@ import features.settings.servicecontrol.ServiceControlWifi
 import features.settings.servicecontrol.ServiceControlWifiRule
 import app.modes.normalizeColorMode
 import app.modes.normalizeMainSwitchLocation
+import app.modes.normalizeQuickSettingsTileLongPress
 import app.modes.normalizeNavigationBarStyle
 import app.modes.normalizeNetworkActivityStyle
 import androidx.core.content.edit
@@ -82,6 +83,9 @@ internal class AppSettingsPreferences(
             ),
             mainSwitchLocation = normalizeMainSwitchLocation(
                 preferences.getInt(KeyMainSwitchLocation, defaults.mainSwitchLocation),
+            ),
+            quickSettingsTileLongPress = normalizeQuickSettingsTileLongPress(
+                preferences.getInt(KeyQuickSettingsTileLongPress, defaults.quickSettingsTileLongPress),
             ),
             nextMihomoProfileId = preferences.getInt(KeyNextMihomoProfileId, defaults.nextMihomoProfileId),
             nextMihomoOverrideScriptId = preferences.getInt(
@@ -281,6 +285,7 @@ internal class AppSettingsPreferences(
             dnsUseSystemHosts = preferences.getBoolean(KeyDnsUseSystemHosts, defaults.dnsUseSystemHosts),
             dnsRespectRules = preferences.getBoolean(KeyDnsRespectRules, defaults.dnsRespectRules),
             dnsEnhancedMode = preferences.getInt(KeyDnsEnhancedMode, defaults.dnsEnhancedMode),
+            dnsStoreFakeIp = preferences.getBoolean(KeyDnsStoreFakeIp, defaults.dnsStoreFakeIp),
             dnsFakeIpRange = preferences.getString(KeyDnsFakeIpRange, defaults.dnsFakeIpRange)
                 ?: defaults.dnsFakeIpRange,
             dnsFakeIpFilter = preferences.getStringList(KeyDnsFakeIpFilter, defaults.dnsFakeIpFilter),
@@ -333,6 +338,14 @@ internal class AppSettingsPreferences(
                 KeyEnableRootEbpfDirectCidrBypass,
                 defaults.enableRootEbpfDirectCidrBypass,
             ),
+            enableRootDeepSleep = preferences.getBoolean(
+                KeyEnableRootDeepSleep,
+                defaults.enableRootDeepSleep,
+            ),
+            enableRootFakeIcmp = preferences.getBoolean(
+                KeyEnableRootFakeIcmp,
+                defaults.enableRootFakeIcmp,
+            ),
             enableRootIpv6Disabler = preferences.getBoolean(
                 KeyEnableRootIpv6Disabler,
                 defaults.enableRootIpv6Disabler,
@@ -371,6 +384,7 @@ internal class AppSettingsPreferences(
             .putBoolean(KeyAutoHideNavigationBar, state.autoHideNavigationBar)
             .putInt(KeyNavigationBarStyle, state.navigationBarStyle)
             .putInt(KeyMainSwitchLocation, state.mainSwitchLocation)
+            .putInt(KeyQuickSettingsTileLongPress, state.quickSettingsTileLongPress)
             .putInt(KeyNextMihomoProfileId, state.nextMihomoProfileId)
             .putInt(KeyNextMihomoOverrideScriptId, state.nextMihomoOverrideScriptId)
             .putInt(KeySelectedMihomoProfileId, state.selectedMihomoProfileId)
@@ -459,6 +473,7 @@ internal class AppSettingsPreferences(
             .putBoolean(KeyDnsUseSystemHosts, state.dnsUseSystemHosts)
             .putBoolean(KeyDnsRespectRules, state.dnsRespectRules)
             .putInt(KeyDnsEnhancedMode, state.dnsEnhancedMode)
+            .putBoolean(KeyDnsStoreFakeIp, state.dnsStoreFakeIp)
             .putString(KeyDnsFakeIpRange, state.dnsFakeIpRange)
             .putStringList(KeyDnsFakeIpFilter, state.dnsFakeIpFilter)
             .putStringList(KeyDnsDefaultNameserver, state.dnsDefaultNameserver)
@@ -477,6 +492,8 @@ internal class AppSettingsPreferences(
             .putBoolean(KeyEnableAppListEnhancement, state.enableAppListEnhancement)
             .putBoolean(KeyEnableRootEbpfRules, state.enableRootEbpfRules)
             .putBoolean(KeyEnableRootEbpfDirectCidrBypass, state.enableRootEbpfDirectCidrBypass)
+            .putBoolean(KeyEnableRootDeepSleep, state.enableRootDeepSleep)
+            .putBoolean(KeyEnableRootFakeIcmp, state.enableRootFakeIcmp)
             .putBoolean(KeyEnableRootIpv6Disabler, state.enableRootIpv6Disabler)
             .putString(KeySocks5ProxyPort, state.socks5ProxyPort)
             .putString(KeyBpf2SocksBridgePort, state.bpf2SocksBridgePort)
@@ -621,6 +638,7 @@ private const val KeyHideLauncherIcon = "hide_launcher_icon"
 private const val KeyAutoHideNavigationBar = "auto_hide_navigation_bar"
 private const val KeyNavigationBarStyle = "navigation_bar_style"
 private const val KeyMainSwitchLocation = "main_switch_location"
+private const val KeyQuickSettingsTileLongPress = "quick_settings_tile_long_press"
 private const val KeyNextMihomoProfileId = "next_mihomo_profile_id"
 private const val KeyNextMihomoOverrideScriptId = "next_mihomo_override_script_id"
 private const val KeySelectedMihomoProfileId = "selected_mihomo_profile_id"
@@ -705,6 +723,7 @@ private const val KeyDnsUseHosts = "dns_use_hosts"
 private const val KeyDnsUseSystemHosts = "dns_use_system_hosts"
 private const val KeyDnsRespectRules = "dns_respect_rules"
 private const val KeyDnsEnhancedMode = "dns_enhanced_mode"
+private const val KeyDnsStoreFakeIp = "dns_store_fake_ip"
 private const val KeyDnsFakeIpRange = "dns_fake_ip_range"
 private const val KeyDnsFakeIpFilter = "dns_fake_ip_filter"
 private const val KeyDnsDefaultNameserver = "dns_default_nameserver"
@@ -723,6 +742,8 @@ private const val KeyEnableRootBootScript = "enable_root_boot_script"
 private const val KeyEnableAppListEnhancement = "enable_app_list_enhancement"
 private const val KeyEnableRootEbpfRules = "enable_root_ebpf_rules"
 private const val KeyEnableRootEbpfDirectCidrBypass = "enable_root_ebpf_direct_cidr_bypass"
+private const val KeyEnableRootDeepSleep = "enable_root_deep_sleep"
+private const val KeyEnableRootFakeIcmp = "enable_root_fake_icmp"
 private const val KeyEnableRootIpv6Disabler = "enable_root_ipv6_disabler"
 private const val KeySocks5ProxyPort = "socks5_proxy_port"
 private const val KeyBpf2SocksBridgePort = "bpf2socks_bridge_port"

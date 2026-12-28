@@ -113,7 +113,7 @@ internal class MihomoControlClient(
         request: ProxyIpProbeRequest,
         token: String,
     ): ProxyIpProbeResponse {
-        val (status, body) = proxyIpExchange(config, RuntimeJson.encodeToString(request), token)
+        val [status, body] = proxyIpExchange(config, RuntimeJson.encodeToString(request), token)
         if (status != HttpURLConnection.HTTP_OK) {
             val code = runCatching {
                 RuntimeJson.parseToJsonElement(body).jsonObjectOrNull()?.stringValue("code")
@@ -168,19 +168,6 @@ internal class MihomoControlClient(
         return MihomoConfigsState(
             mode = root.stringValue("mode").orEmpty(),
             mixedPort = root.intValue("mixed-port"),
-        )
-    }
-
-    fun getVersion(config: MihomoControlConfig, useBridge: Boolean): MihomoVersionState {
-        if (useBridge) {
-            return MihomoVersionState(version = Clash.coreVersion())
-        }
-        val root = requestJsonObject(config, "/version")
-        return MihomoVersionState(
-            version = root.stringValue("version")
-                ?: root.stringValue("premium")
-                ?: root.stringValue("meta")
-                ?: "",
         )
     }
 
@@ -300,7 +287,7 @@ internal class MihomoControlClient(
         }
         val providers = requestJsonObject(config, "/providers/proxies").objectValue("providers")
             ?: error("Invalid Mihomo API proxy provider response")
-        return providers.mapNotNull { (name, value) ->
+        return providers.mapNotNull { [name, value] ->
             value.jsonObjectOrNull()?.toProxyProviderRuntimeDetail(name)
         }
     }
@@ -364,7 +351,7 @@ internal class MihomoControlClient(
             } else {
                 val providers = requestJsonObject(config, "/providers/proxies").objectValue("providers")
                     ?: throw IOException("Invalid Mihomo API response for /providers/proxies")
-                providers.mapNotNull { (name, value) ->
+                providers.mapNotNull { [name, value] ->
                     val provider = value.jsonObjectOrNull() ?: return@mapNotNull null
                     val vehicleType = provider.stringValue("vehicleType") ?: provider.stringValue("VehicleType")
                     name.takeIf { vehicleType.equals("HTTP", ignoreCase = true) }
@@ -846,12 +833,19 @@ internal class MihomoControlClient(
 
     private suspend fun requestMemoryJsonObject(
         config: MihomoControlConfig,
-    ): JsonObject {
-        val connection = openConnection(
-            config = config,
-            path = "/memory",
-            readTimeoutMillis = MemoryReadTimeoutMillis,
-        )
+    ): JsonObject = suspendCancellableCoroutine { continuation ->
+        Dispatchers.IO.dispatch(continuation.context, Runnable {
+            if (!continuation.isActive) return@Runnable
+            continuation.resumeWith(runCatching {
+                val connection = openConnection(config, "/memory", readTimeoutMillis = MemoryReadTimeoutMillis)
+                continuation.invokeOnCancellation { connection.disconnect() }
+                if (!continuation.isActive) throw CancellationException()
+                readMemoryResponse(connection)
+            })
+        })
+    }
+
+    private fun readMemoryResponse(connection: HttpURLConnection): JsonObject {
         var latest: JsonObject? = null
         try {
             val status = connection.responseCode
@@ -877,7 +871,7 @@ internal class MihomoControlClient(
             }
             return latest ?: EmptyMemoryJson
         } catch (error: IOException) {
-            if (!error.isExpectedMihomoStreamEnd()) {
+            if (!error.isStreamEnd()) {
                 throw error
             }
             return latest ?: EmptyMemoryJson
@@ -991,7 +985,11 @@ internal fun Iterable<Provider>.queryMihomoRuleProviderSummaries(
 }
 
 private suspend fun IOException.isExpectedMihomoStreamEnd(): Boolean {
-    return currentCoroutineContext().isActive && when (this) {
+    return currentCoroutineContext().isActive && isStreamEnd()
+}
+
+private fun IOException.isStreamEnd(): Boolean {
+    return when (this) {
         is EOFException,
         is SocketTimeoutException -> true
         is SocketException -> message.isExpectedStreamCloseMessage()

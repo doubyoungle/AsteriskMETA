@@ -8,6 +8,7 @@ import features.settings.withNormalizedConnectionTestSettings
 import features.settings.ConnectionTestDefaultsVersion
 import app.AppState
 import app.modes.normalizeMainSwitchLocation
+import app.modes.normalizeQuickSettingsTileLongPress
 import app.modes.normalizeNavigationBarStyle
 import app.modes.normalizeNetworkActivityStyle
 import features.settings.AutoSwitchSettings
@@ -83,6 +84,7 @@ private fun AppState.toBackupSettings(): AppBackupSettings =
         autoHideNavigationBar = autoHideNavigationBar,
         navigationBarStyle = navigationBarStyle,
         mainSwitchLocation = mainSwitchLocation,
+        quickSettingsTileLongPress = quickSettingsTileLongPress,
         mihomoMode = mihomoMode,
         mihomoProxyInterruptConnections = mihomoProxyInterruptConnections,
         mihomoProxyExcludeNotSelectable = mihomoProxyExcludeNotSelectable,
@@ -159,6 +161,7 @@ private fun AppState.toBackupSettings(): AppBackupSettings =
         dnsUseSystemHosts = dnsUseSystemHosts,
         dnsRespectRules = dnsRespectRules,
         dnsEnhancedMode = dnsEnhancedMode,
+        dnsStoreFakeIp = dnsStoreFakeIp,
         dnsFakeIpRange = dnsFakeIpRange,
         dnsFakeIpFilter = dnsFakeIpFilter,
         dnsDefaultNameserver = dnsDefaultNameserver,
@@ -174,6 +177,8 @@ private fun AppState.toBackupSettings(): AppBackupSettings =
         dnsHosts = dnsHosts,
         transparentProxyPort = transparentProxyPort,
         enableRootEbpfDirectCidrBypass = enableRootEbpfDirectCidrBypass,
+        enableRootDeepSleep = enableRootDeepSleep,
+        enableRootFakeIcmp = enableRootFakeIcmp,
         enableRootIpv6Disabler = enableRootIpv6Disabler,
         socks5ProxyPort = socks5ProxyPort,
         bpf2SocksBridgePort = bpf2SocksBridgePort,
@@ -320,6 +325,7 @@ private fun AppBackupData.toAppState(): AppState {
         autoHideNavigationBar = settings.autoHideNavigationBar,
         navigationBarStyle = normalizeNavigationBarStyle(settings.navigationBarStyle),
         mainSwitchLocation = normalizeMainSwitchLocation(settings.mainSwitchLocation),
+        quickSettingsTileLongPress = normalizeQuickSettingsTileLongPress(settings.quickSettingsTileLongPress),
         mihomoProfiles = restoredProfiles,
         nextMihomoProfileId = nextId(defaults.nextMihomoProfileId, restoredProfiles.map(MihomoProfileState::id)),
         selectedMihomoProfileId = restoredSelectedProfileId,
@@ -405,6 +411,7 @@ private fun AppBackupData.toAppState(): AppState {
         dnsUseSystemHosts = settings.dnsUseSystemHosts,
         dnsRespectRules = settings.dnsRespectRules,
         dnsEnhancedMode = settings.dnsEnhancedMode,
+        dnsStoreFakeIp = settings.dnsStoreFakeIp,
         dnsFakeIpRange = settings.dnsFakeIpRange,
         dnsFakeIpFilter = settings.dnsFakeIpFilter,
         dnsDefaultNameserver = settings.dnsDefaultNameserver,
@@ -423,6 +430,8 @@ private fun AppBackupData.toAppState(): AppState {
         enableAppListEnhancement = false,
         enableRootEbpfRules = false,
         enableRootEbpfDirectCidrBypass = settings.enableRootEbpfDirectCidrBypass,
+        enableRootDeepSleep = settings.enableRootDeepSleep,
+        enableRootFakeIcmp = settings.enableRootFakeIcmp,
         enableRootIpv6Disabler = settings.enableRootIpv6Disabler,
         socks5ProxyPort = settings.socks5ProxyPort,
         bpf2SocksBridgePort = settings.bpf2SocksBridgePort,

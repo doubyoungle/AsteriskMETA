@@ -14,13 +14,13 @@ import engine.proxy.ProxyEngineStatus
 import engine.proxy.ProxyStartRequirementException
 import engine.proxy.ReportedProxyStartException
 import engine.proxy.mode.AndroidModeProxyEngine
+import engine.proxy.toLocalProxyOptions
 import engine.root.config.prepareRootConfigBuildContext
 import engine.root.config.RootModeStartConfig
 import engine.root.config.RootBpf2SocksDefaultBridgePort as ConfigRootBpf2SocksDefaultBridgePort
 import engine.root.mode.RootModeCatalog
 import engine.root.mode.RootModeDefinition
 import engine.root.mode.DefaultTproxyPort as ModeDefaultTproxyPort
-import engine.root.mode.DefaultTun2SocksProxyPort as ModeDefaultTun2SocksProxyPort
 import engine.root.publication.rootRuntimeLayout
 import engine.root.runtime.RootFailureWatcher
 import engine.root.runtime.RootFailureAnalyzer
@@ -50,49 +50,27 @@ internal class RootModeEngine(
     override val runMode: Int
         get() = definition.runMode
 
-    override suspend fun start(request: ProxyEngineStartRequest): ProxyEngineStatus {
-        return start(request, explicitRestart = false, resumeAlreadyChecked = false)
-    }
-
-    suspend fun startAfterResumeCheck(request: ProxyEngineStartRequest): ProxyEngineStatus {
-        return start(request, explicitRestart = false, resumeAlreadyChecked = true)
-    }
-
-    suspend fun restart(request: ProxyEngineStartRequest): ProxyEngineStatus {
-        return start(request, explicitRestart = true, resumeAlreadyChecked = false)
-    }
-
-    suspend fun resumeIfRunning(request: ProxyEngineStartRequest): ProxyEngineStatus? {
-        if (!currentCoreSupportsThisMode() || BundledCoreMarker.needsRepublish(context)) return null
+    private suspend fun requireRootAccess() {
         if (!rootAccess.hasRootAccess()) throw ProxyStartRequirementException(context, definition.rootRequiredErrorResId)
-        controller.preflightStart(definition.daemonMode, explicitRestart = false) ?: return null
-        val restored = buildLocalProxyOptions(request)
+    }
+
+    override suspend fun resumeIfRunning(request: ProxyEngineStartRequest): ProxyEngineStatus? {
+        requireRootAccess()
+        if (!currentCoreSupportsThisMode() || BundledCoreMarker.needsRepublish(context)) return null
         val confirmed = controller.preflightStart(definition.daemonMode, explicitRestart = false) ?: return null
+        val restored = LocalProxyRuntime.current() ?: request.appState.toLocalProxyOptions(request.rawConfig)
         restored?.let(LocalProxyRuntime::update) ?: LocalProxyRuntime.clear()
         return controller.proxyStatus(confirmed, runMode, definition.daemonMode)
     }
 
-    private suspend fun start(
-        request: ProxyEngineStartRequest,
-        explicitRestart: Boolean,
-        resumeAlreadyChecked: Boolean,
-    ): ProxyEngineStatus {
-        if (!resumeAlreadyChecked && !rootAccess.hasRootAccess()) {
-            throw ProxyStartRequirementException(context, definition.rootRequiredErrorResId)
-        }
+    override suspend fun start(request: ProxyEngineStartRequest, explicitRestart: Boolean): ProxyEngineStatus {
+        if (explicitRestart) requireRootAccess()
         if (!currentCoreSupportsThisMode()) {
-            if (rootAccess.hasRootAccess() && controller.ownsRuntime()) {
-                controller.shutdownOwn()
-            }
+            if (controller.ownsRuntime()) controller.shutdownOwn()
             throw ProxyStartRequirementException(context, R.string.error_root_tun_unsupported, BundledCore.displayName)
         }
-        val republish = BundledCoreMarker.needsRepublish(context)
-        val restart = explicitRestart || republish
-        if (!restart) {
-            if (!resumeAlreadyChecked) resumeIfRunning(request)?.let { return it }
-        } else {
-            controller.preflightStart(definition.daemonMode, explicitRestart = true)
-        }
+        val restart = explicitRestart || BundledCoreMarker.needsRepublish(context)
+        if (restart) controller.preflightStart(definition.daemonMode, explicitRestart = true)
 
         LocalProxyRuntime.clear()
         val rootContext = context.prepareRootConfigBuildContext(request)
@@ -142,11 +120,6 @@ internal class RootModeEngine(
         }
     }
 
-    private fun buildLocalProxyOptions(request: ProxyEngineStartRequest) =
-        LocalProxyRuntime.current() ?: definition
-            .buildConfig(context.prepareRootConfigBuildContext(request))
-            .localProxyOptions
-
     override suspend fun stop(): ProxyEngineStatus {
         controller.stopOwn()
         LocalProxyRuntime.clear()
@@ -176,10 +149,6 @@ internal class RootModeEngine(
         return wasRunning
     }
 
-    suspend fun ownsRuntime(): Boolean {
-        return controller.ownsRuntime()
-    }
-
     internal suspend fun readStatus(): ProxyEngineStatus {
         val snapshot = controller.status().boundSnapshot()
             ?: return ProxyEngineStatus(running = false, runMode = runMode)
@@ -202,7 +171,6 @@ internal class RootModeEngine(
 
     companion object {
         const val DefaultTproxyPort = ModeDefaultTproxyPort
-        const val DefaultTun2SocksProxyPort = ModeDefaultTun2SocksProxyPort
         const val DefaultBpf2SocksBridgePort = ConfigRootBpf2SocksDefaultBridgePort
 
         fun createAll(context: Context, rootAccess: RootShellGateway): List<RootModeEngine> =

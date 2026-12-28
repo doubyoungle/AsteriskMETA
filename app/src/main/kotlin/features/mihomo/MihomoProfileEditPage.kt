@@ -102,6 +102,7 @@ import engine.mihomo.raw.MihomoRawConfigSnapshot
 import engine.mihomo.raw.RawConfigReadiness
 import engine.mihomo.raw.check
 import engine.mihomo.raw.provesDnsHijack
+import engine.proxy.FlowMetadataInboundTag
 import utils.sha256Hex
 import features.settings.SettingsActionRow
 import features.settings.SettingsDropdownRow
@@ -123,6 +124,7 @@ import ui.components.AsteriskCodeSearchHost
 import ui.components.rememberAsteriskCodeSearchState
 import ui.components.AsteriskExpansionIndicator
 import ui.components.AsteriskModalBottomSheet
+import ui.components.sheetBottomInsetPadding
 import ui.components.AsteriskNoWrapTextField
 import ui.layout.pageContentPaddingWithCutout
 import ui.theme.AsteriskMotion
@@ -416,7 +418,8 @@ fun MihomoProfileEditPage(
             targetProfile.requestHeaders != storedRequestHeaders ||
             targetProfile.ageSecretKey != cleanAgeSecretKey ||
             targetProfile.updateViaProxy != updateViaProxy
-        val desiredProfile = targetProfile?.copy(
+        val baseProfile = targetProfile ?: MihomoProfileState(id = DefaultMihomoProfileId, name = cleanName)
+        val desiredProfile = baseProfile.copy(
             name = cleanName,
             type = MihomoProfileType.Url,
             url = trimmedUrl,
@@ -429,20 +432,6 @@ fun MihomoProfileEditPage(
             disableOverrides = disableOverrides,
             ruleOverride = ruleOverrideDraft,
         )
-            ?: MihomoProfileState(
-                id = DefaultMihomoProfileId,
-                name = cleanName,
-                type = MihomoProfileType.Url,
-                url = trimmedUrl,
-                userAgent = cleanUserAgent,
-                requestHeaders = storedRequestHeaders,
-                updateInterval = cleanInterval,
-                updateViaProxy = updateViaProxy,
-                ageSecretKey = cleanAgeSecretKey,
-                overrideScriptId = cleanOverrideScriptId,
-                disableOverrides = disableOverrides,
-                ruleOverride = ruleOverrideDraft,
-            )
         launchSave(
             MihomoProfileSaveDraft(
                 desiredProfile = desiredProfile,
@@ -488,17 +477,11 @@ fun MihomoProfileEditPage(
         val contentText = contentEditorState.snapshotText()
         val cleanOverrideScriptId = selectedOverrideScriptId()
         val contentChanged = targetProfile == null || targetProfile.contentSha256 != contentText.sha256Hex()
-        val desiredProfile = targetProfile?.copy(
+        val baseProfile = targetProfile ?: MihomoProfileState(id = DefaultMihomoProfileId, name = cleanName)
+        val desiredProfile = baseProfile.copy(
             name = cleanName,
             type = MihomoProfileType.File,
             url = "",
-            overrideScriptId = cleanOverrideScriptId,
-            disableOverrides = disableOverrides,
-            ruleOverride = ruleOverrideDraft,
-        ) ?: MihomoProfileState(
-            id = DefaultMihomoProfileId,
-            name = cleanName,
-            type = MihomoProfileType.File,
             overrideScriptId = cleanOverrideScriptId,
             disableOverrides = disableOverrides,
             ruleOverride = ruleOverrideDraft,
@@ -1160,6 +1143,7 @@ private fun FileProfilePropertiesSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetBottomInsetPadding()
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp),
         ) {
@@ -1317,7 +1301,7 @@ private fun RawConfigModeControl(
                     title = stringResource(R.string.mihomo_profile_raw_api),
                     value = snapshot?.api?.value?.control?.let { control ->
                         "${control.scheme.uppercase()} · ${control.host}:${control.port}"
-                    } ?: stringResource(R.string.mihomo_profile_raw_unavailable),
+                    } ?: stringResource(R.string.common_unavailable),
                     source = snapshot?.api?.path ?: "external-controller",
                 )
                 RawCapabilityRow(
@@ -1325,7 +1309,7 @@ private fun RawConfigModeControl(
                     value = if (snapshot?.provesDnsHijack(runMode, vpnUsesHev) == true) {
                         stringResource(R.string.mihomo_profile_raw_configured)
                     } else {
-                        stringResource(R.string.mihomo_profile_raw_unavailable)
+                        stringResource(R.string.common_unavailable)
                     },
                     source = snapshot?.dnsHijack?.path ?: "dns.enable + rules",
                 )
@@ -1335,7 +1319,7 @@ private fun RawConfigModeControl(
                     source = when (runMode) {
                         RunModeTproxy -> snapshot?.tproxyPort?.path
                         RunModeTun -> snapshot?.tunInbound?.path
-                        RunModeTun2Socks, RunModeBpf2Socks -> snapshot?.socksInbound?.path
+                        RunModeTun2Socks, RunModeBpf2Socks -> FlowMetadataInboundTag
                         else -> "Android VpnService"
                     }.orEmpty(),
                 )

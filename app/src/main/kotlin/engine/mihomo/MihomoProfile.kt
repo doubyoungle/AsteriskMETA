@@ -10,7 +10,7 @@ import app.AppState
 import app.withCompatibleProxyAppListMode
 import app.MihomoProfileState
 import app.MihomoRuleOverrideState
-import app.effectiveLocalDnsEnabled
+import app.effectiveFakeIpEnabled
 import app.modes.MihomoModeDirect
 import app.modes.MihomoModeGlobal
 import app.modes.MihomoTunStackGvisor
@@ -20,16 +20,16 @@ import app.modes.RunModeBpf2Socks
 import app.modes.RunModeTun
 import app.modes.RunModeVpnService
 import app.modes.RunModeTproxy
-import app.modes.RunModeTun2Socks
 import app.modes.isRootRunMode
 import app.resourceFileUpdateSource
 import app.rootIpv6DataPathEnabled
 import engine.network.isIpv4CidrAddress
 import engine.network.toPortOrNull
 import engine.proxy.LocalProxyLoopbackAddress
+import engine.mihomo.raw.MihomoRawConfigParser
 import engine.proxy.LocalProxyOptions
 import engine.proxy.flowMetadataOptions
-import engine.proxy.usesFlowMetadata
+import engine.proxy.flowMetadataPort
 import engine.root.config.resolveRootProxyApplicationUids
 import engine.root.RootModeEngine
 import engine.vpn.VpnDefaults
@@ -65,37 +65,41 @@ internal val AppState.effectiveMihomoTunCongestionController: String
         ""
     }
 
+private fun AppState.previewBridge(runMode: Int): LocalProxyOptions? =
+    flowMetadataPort(runMode)?.let { port ->
+        LocalProxyOptions(LocalProxyLoopbackAddress, port, engine.proxy.FlowMetadataUsername, "********")
+    }
+
+internal class PreparedMihomoProfile(
+    val bytes: ByteArray,
+    val flowMetadata: LocalProxyOptions?,
+)
+
 internal object MihomoProfileFactory {
-    fun buildProfileBytes(
+    fun prepareProfile(
         context: Context,
         appState: AppState,
         runMode: Int = appState.runMode,
         exposePorts: Boolean = true,
         useRootProviderPaths: Boolean = runMode.isRootRunMode(),
-    ): ByteArray {
+    ): PreparedMihomoProfile {
         val selectedProfile = appState.selectedMihomoProfileOrNull()
             ?: error(MihomoProfileMissingErrorMessage)
         val sourceBytes = context.mihomoProfileContentStore().readBytes(selectedProfile)
-        val includeFlowMetadata = exposePorts && appState.usesFlowMetadata(runMode)
-        val profileBytes = resolveMihomoRuntimeProfileBytes(
-            sourceBytes = sourceBytes,
-            disableOverrides = selectedProfile.disableOverrides,
-        ) { rawContent ->
-            val source = rawContent.trim().loadMihomoProfileObject()
-                ?: error(MihomoProfileObjectRequiredErrorMessage)
-            source.compileMihomoProfile(
-                appState.forMihomoCore(context, runMode), selectedProfile, runMode, exposePorts,
-                if (runMode == RunModeTun) context.resolveRootProxyApplicationUids(appState.proxyAppListSelectedApps) else emptyList(),
-                useRootProviderPaths,
-                context.mihomoControllerSocket().absolutePath,
-                flowMetadata = if (includeFlowMetadata) context.flowMetadataOptions() else null,
-            ).finalYaml
+        val bridge = if (exposePorts) appState.flowMetadataPort(runMode)?.let(context::flowMetadataOptions) else null
+        if (selectedProfile.disableOverrides) {
+            return prepareRawMihomoProfile(sourceBytes, bridge) { MihomoRawConfigParser.load(sourceBytes) }
         }
-        if (!selectedProfile.disableOverrides || !includeFlowMetadata) return profileBytes
-
-        val rawProfile = requireNotNull(profileBytes.toString(Charsets.UTF_8).loadMihomoProfileObject())
-        return dumpMihomoProfileYaml(rawProfile.withFlowMetadata(context.flowMetadataOptions()))
-            .toByteArray(Charsets.UTF_8)
+        val source = sourceBytes.decodeToString().trim().loadMihomoProfileObject()
+            ?: error(MihomoProfileObjectRequiredErrorMessage)
+        val yaml = source.compileMihomoProfile(
+            appState.forMihomoCore(context, runMode), selectedProfile, runMode, exposePorts,
+            if (runMode == RunModeTun) context.resolveRootProxyApplicationUids(appState.proxyAppListSelectedApps) else emptyList(),
+            useRootProviderPaths,
+            context.mihomoControllerSocket().absolutePath,
+            flowMetadata = bridge,
+        ).finalYaml
+        return PreparedMihomoProfile(yaml.encodeToByteArray(), bridge)
     }
 
     fun buildProfile(
@@ -105,7 +109,7 @@ internal object MihomoProfileFactory {
         exposePorts: Boolean = true,
         useRootProviderPaths: Boolean = runMode.isRootRunMode(),
     ): String {
-        return buildProfileBytes(context, appState, runMode, exposePorts, useRootProviderPaths).toString(Charsets.UTF_8)
+        return prepareProfile(context, appState, runMode, exposePorts, useRootProviderPaths).bytes.toString(Charsets.UTF_8)
     }
 
     /**
@@ -127,6 +131,7 @@ internal object MihomoProfileFactory {
             if (runMode == RunModeTun) context.resolveRootProxyApplicationUids(appState.proxyAppListSelectedApps) else emptyList(),
             useRootProviderPaths = runMode.isRootRunMode(),
             context.mihomoControllerSocket().absolutePath,
+            flowMetadata = appState.previewBridge(runMode),
         )
     }
 
@@ -143,11 +148,13 @@ internal object MihomoProfileFactory {
             if (runMode == RunModeTun) context.resolveRootProxyApplicationUids(appState.proxyAppListSelectedApps) else emptyList()
         val controllerSocketPath = context.mihomoControllerSocket().absolutePath
         val runtimeState = appState.forMihomoCore(context, runMode)
+        val bridge = appState.previewBridge(runMode)
         return { scripted ->
             scripted.toAsteriskRuntimeProfileObject(
                 runtimeState, runMode, exposePorts = true, tunApplicationUids = tunApplicationUids,
                 useRootProviderPaths = runMode.isRootRunMode(), controllerSocketPath = controllerSocketPath,
-            )
+                usesFlowMetadata = bridge != null,
+            ).withFlowMetadata(bridge)
         }
     }
 
@@ -226,7 +233,7 @@ internal class ParsedMihomoYaml(
     fun toMihomoProfileObject(): Map<String, Any?>? {
         val mapping = root as? Map<*, *> ?: return null
         val profile = linkedMapOf<String, Any?>()
-        mapping.forEach { (key, value) ->
+        mapping.forEach { [key, value] ->
             val name = key as? String ?: return@forEach
             // Normalizing first rejects self-referencing anchors before the restore recurses.
             profile[escaped.restore(name)] = escaped.restoreParsedValue(normalizeYamlValue(value))
@@ -277,7 +284,7 @@ internal fun Map<String, Any?>.toAsteriskRuntimeProfileObject(
     } else {
         AsteriskManagedTopLevelKeys
     }
-    forEach { (name, value) ->
+    forEach { [name, value] ->
         if (name !in managedKeys) {
             updated[name] = normalizeYamlValue(value)
         }
@@ -306,7 +313,6 @@ private fun MutableMap<String, Any?>.putAsteriskRuntimeOverrides(
 ) {
     val mixedPort = appState.localProxyPort.toPortOrNull() ?: VpnDefaults.LOCAL_PROXY_PORT
     val tproxyPort = appState.transparentProxyPort.toPortOrNull() ?: RootModeEngine.DefaultTproxyPort
-    val socksPort = appState.socks5ProxyPort.toPortOrNull() ?: RootModeEngine.DefaultTun2SocksProxyPort
     val allowLan = appState.requiresMihomoLanAccess(runMode)
     val bindAddress = if (allowLan) "*" else LocalProxyLoopbackAddress
     val control = appState.mihomoControlConfig()
@@ -322,9 +328,6 @@ private fun MutableMap<String, Any?>.putAsteriskRuntimeOverrides(
         }
         if (runMode == RunModeTproxy) {
             put("listeners", listOf(appState.toMihomoTproxyListenerYamlMap(tproxyPort)))
-        }
-        if (runMode == RunModeTun2Socks || runMode == RunModeBpf2Socks) {
-            put("socks-port", socksPort)
         }
         if (runMode == RunModeBpf2Socks) {
             put(Bpf2SocksRuntimeMarkerKey, true)
@@ -356,7 +359,7 @@ private fun MutableMap<String, Any?>.putAsteriskRuntimeOverrides(
     put("geodata-loader", appState.mihomoGeodataLoaderName())
     put("ipv6", appState.enableIpv6)
     put("geox-url", appState.toMihomoGeoXUrlYamlMap())
-    put("profile", normalizedProfileStoreSelected(this["profile"]))
+    put("profile", appState.normalizedProfile(this["profile"]))
     if (appState.overrideSniffer) {
         put("sniffer", appState.toMihomoSnifferYamlMap())
     }
@@ -373,15 +376,14 @@ private fun MutableMap<String, Any?>.putAsteriskRuntimeOverrides(
     putNtpWriteToSystemOverride()
 }
 
-internal fun resolveMihomoRuntimeProfileBytes(
-    sourceBytes: ByteArray,
-    disableOverrides: Boolean,
-    normalTransform: (String) -> String,
-): ByteArray {
-    val source = sourceBytes.toString(Charsets.UTF_8)
-    if (source.isBlank()) error(MihomoProfileEmptyErrorMessage)
-    if (disableOverrides) return sourceBytes.copyOf()
-    return normalTransform(source).toByteArray(Charsets.UTF_8)
+/** Keep the original YAML verbatim unless a private listener must be inserted. */
+internal inline fun prepareRawMihomoProfile(
+    source: ByteArray,
+    bridge: LocalProxyOptions?,
+    load: () -> Map<String, Any?>,
+): PreparedMihomoProfile {
+    val bytes = if (bridge == null) source else dumpMihomoProfileYaml(load().withFlowMetadata(bridge)).encodeToByteArray()
+    return PreparedMihomoProfile(bytes, bridge)
 }
 
 private fun AppState.requiresMihomoLanAccess(runMode: Int): Boolean {
@@ -421,7 +423,7 @@ private fun MutableMap<String, Any?>.putMihomoExternalUiOverrides(appState: AppS
         "external-ui" to appState.mihomoExternalUi,
         "external-ui-url" to appState.mihomoExternalUiUrl,
         "external-ui-name" to appState.mihomoExternalUiName,
-    ).forEach { (key, value) ->
+    ).forEach { [key, value] ->
         val trimmed = value.trim()
         if (trimmed.isEmpty()) remove(key) else put(key, trimmed)
     }
@@ -455,7 +457,7 @@ private fun MutableMap<String, Any?>.putDnsOverrides(
     forceDns: Boolean,
 ) {
     val existingDnsEnabled = isMihomoDnsEnabled(this["dns"])
-    val enableDns = appState.effectiveLocalDnsEnabled
+    val enableDns = appState.enableLocalDns
     if (forceDns || appState.overrideDns || !existingDnsEnabled) {
         put("dns", appState.toMihomoDnsYamlMap(enable = enableDns))
     } else if (!enableDns) {
@@ -479,7 +481,7 @@ private fun normalizedMihomoDnsWithEnable(
     enable: Boolean,
 ): Map<String, Any?> {
     return linkedMapOf<String, Any?>().apply {
-        (value as? Map<*, *>)?.forEach { (key, childValue) ->
+        (value as? Map<*, *>)?.forEach { [key, childValue] ->
             val name = key as? String ?: return@forEach
             put(name, normalizeYamlValue(childValue))
         }
@@ -532,7 +534,7 @@ private fun MutableMap<String, Any?>.putDnsHijackOverrides(
 ) {
     val requiresDnsHijackRule = runMode.isRootRunMode() ||
         (runMode == RunModeVpnService && appState.enableVpnHevTun)
-    if (!requiresDnsHijackRule || !appState.effectiveLocalDnsEnabled) {
+    if (!requiresDnsHijackRule || !appState.enableLocalDns) {
         return
     }
     put("proxies", normalizedProxiesWithDnsOut(this["proxies"]))
@@ -542,7 +544,7 @@ private fun MutableMap<String, Any?>.putDnsHijackOverrides(
 
 private fun MutableMap<String, Any?>.putNtpWriteToSystemOverride() {
     val ntp = linkedMapOf<String, Any?>()
-    (this["ntp"] as? Map<*, *>)?.forEach { (key, value) ->
+    (this["ntp"] as? Map<*, *>)?.forEach { [key, value] ->
         val name = key as? String ?: return@forEach
         ntp[name] = normalizeYamlValue(value)
     }
@@ -575,7 +577,7 @@ internal fun AppState.toMihomoTunListenerYamlMap(
         effectiveMihomoTunCongestionController.takeIf(String::isNotEmpty)?.let {
             put("congestion-controller", it)
         }
-        if (effectiveLocalDnsEnabled) {
+        if (enableLocalDns) {
             put(
                 "dns-hijack",
                 if (enableIpv6) listOf("0.0.0.0:53", "[::]:53")
@@ -653,7 +655,7 @@ private fun mergedMihomoHosts(
     appStateHosts: List<String>,
 ): Map<String, Any?> {
     val hosts = linkedMapOf<String, Any?>()
-    (existingHosts as? Map<*, *>)?.forEach { (key, value) ->
+    (existingHosts as? Map<*, *>)?.forEach { [key, value] ->
         val name = key as? String ?: return@forEach
         hosts[name] = normalizeYamlValue(value)
     }
@@ -675,14 +677,16 @@ private fun mergedMihomoHosts(
     return hosts
 }
 
-private fun normalizedProfileStoreSelected(value: Any?): Map<String, Any?> {
+private fun AppState.normalizedProfile(value: Any?): Map<String, Any?> {
     val profile = linkedMapOf<String, Any?>()
-    (value as? Map<*, *>)?.forEach { (key, childValue) ->
+    (value as? Map<*, *>)?.forEach { [key, childValue] ->
         val name = key as? String ?: return@forEach
         profile[name] = normalizeYamlValue(childValue)
     }
     profile["store-selected"] = true
-    profile["store-fake-ip"] = true
+    if (overrideDns && effectiveFakeIpEnabled) {
+        profile["store-fake-ip"] = dnsStoreFakeIp
+    }
     return profile
 }
 

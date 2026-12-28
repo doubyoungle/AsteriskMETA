@@ -3,13 +3,15 @@
 
 package engine.proxy
 
+import android.content.Context
 import android.content.Intent
 import app.AppState
 import engine.root.runtime.model.RootRuntimeOwner
 import engine.root.runtime.model.RootRuntimeSnapshot
-import engine.mihomo.raw.MihomoRawConfigCheckResult
+import engine.mihomo.PreparedMihomoProfile
 import engine.mihomo.raw.MihomoRawConfigSnapshot
-import engine.mihomo.raw.usesRawMihomoConfig
+import engine.mihomo.MihomoProfileFactory
+import engine.mihomo.withResolvedMihomoControlPort
 
 /** Asks the user for VPN consent; returns whether it was granted. */
 typealias VpnPermissionRequester = suspend (Intent) -> Boolean
@@ -20,21 +22,17 @@ val DenyVpnPermission: VpnPermissionRequester = { false }
 internal data class ProxyEngineStartRequest(
     val appState: AppState,
     val rawConfig: MihomoRawConfigSnapshot? = null,
-    val rawConfigCheck: MihomoRawConfigCheckResult? = null,
-    val preparedMihomoProfileBytes: ByteArray? = null,
+    val preparedMihomoProfile: PreparedMihomoProfile? = null,
 )
 
-internal fun ProxyEngineStartRequest.prepareNormalMihomoProfile(
-    resolveAppState: (AppState) -> AppState,
-    buildProfileBytes: (AppState) -> ByteArray,
+internal fun ProxyEngineStartRequest.prepareManagedProfile(
+    context: Context,
+    verifyAvailability: Boolean,
 ): ProxyEngineStartRequest {
-    if (appState.usesRawMihomoConfig()) return this
-    val resolvedAppState = resolveAppState(appState)
-    val profileBytes = buildProfileBytes(resolvedAppState)
-    return copy(
-        appState = resolvedAppState,
-        preparedMihomoProfileBytes = profileBytes,
-    )
+    if (rawConfig != null) return this
+    val resolved = appState.withResolvedDynamicLocalProxyPort(verifyAvailability)
+        .withResolvedMihomoControlPort(verifyAvailability)
+    return copy(appState = resolved, preparedMihomoProfile = MihomoProfileFactory.prepareProfile(context, resolved))
 }
 
 /** Why a changed profile did not reach the running core the ordinary way. */

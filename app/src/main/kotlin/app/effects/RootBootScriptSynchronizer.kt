@@ -9,7 +9,6 @@ import app.AppState
 import app.MihomoProfileState
 import app.modes.isRootRunMode
 import data.AndroidAppStateStore
-import engine.proxy.withResolvedDynamicLocalProxyPort
 import features.logs.AndroidAppLogger
 import features.settings.usecase.RootBootScriptResult
 import features.settings.usecase.RootBootScriptUseCase
@@ -28,13 +27,7 @@ internal fun RootBootScriptSynchronizer(
             .distinctUntilChanged { previous, next -> previous.signature == next.signature }
             .conflate()
             .collect { refresh ->
-                val state = refresh.appState.withResolvedDynamicLocalProxyPort()
-                if (state != refresh.appState) {
-                    stateStore.update { currentState ->
-                        if (currentState == refresh.appState) state else currentState
-                    }
-                    return@collect
-                }
+                val state = refresh.appState
                 if (!state.enableRootBootScript || !state.runMode.isRootRunMode()) {
                     return@collect
                 }
@@ -104,6 +97,7 @@ private data class RootBootScriptSignature(
     val dnsUseSystemHosts: Boolean,
     val dnsRespectRules: Boolean,
     val dnsEnhancedMode: Int,
+    val dnsStoreFakeIp: Boolean,
     val dnsFakeIpRange: String,
     val dnsFakeIpFilter: List<String>,
     val dnsDefaultNameserver: List<String>,
@@ -125,6 +119,8 @@ private data class RootBootScriptSignature(
     val transparentProxyPort: String,
     val enableRootEbpfRules: Boolean,
     val enableRootEbpfDirectCidrBypass: Boolean,
+    val enableRootDeepSleep: Boolean,
+    val enableRootFakeIcmp: Boolean,
     val enableRootIpv6Disabler: Boolean,
     val socks5ProxyPort: String,
     val bpf2SocksBridgePort: String,
@@ -187,6 +183,7 @@ private fun AppState.toRootBootScriptRefresh(): RootBootScriptRefresh {
             dnsUseSystemHosts = dnsUseSystemHosts,
             dnsRespectRules = dnsRespectRules,
             dnsEnhancedMode = dnsEnhancedMode,
+            dnsStoreFakeIp = dnsStoreFakeIp,
             dnsFakeIpRange = dnsFakeIpRange,
             dnsFakeIpFilter = dnsFakeIpFilter,
             dnsDefaultNameserver = dnsDefaultNameserver,
@@ -208,6 +205,8 @@ private fun AppState.toRootBootScriptRefresh(): RootBootScriptRefresh {
             transparentProxyPort = transparentProxyPort,
             enableRootEbpfRules = enableRootEbpfRules,
             enableRootEbpfDirectCidrBypass = enableRootEbpfDirectCidrBypass,
+            enableRootDeepSleep = enableRootDeepSleep,
+            enableRootFakeIcmp = enableRootFakeIcmp,
             enableRootIpv6Disabler = enableRootIpv6Disabler,
             socks5ProxyPort = socks5ProxyPort,
             bpf2SocksBridgePort = bpf2SocksBridgePort,

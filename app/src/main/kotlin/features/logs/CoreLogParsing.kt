@@ -10,11 +10,6 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import java.util.TimeZone
 
-internal data class CoreLogFile(
-    val path: String,
-    val defaultLevel: String,
-)
-
 internal data class ParsedCoreLogLine(
     val timestampMillis: Long?,
     val level: String,
@@ -53,7 +48,7 @@ internal fun parseCoreLogLine(
     }
 
     MihomoLogLineRegex.matchEntire(trimmedLine)?.let { match ->
-        val (time, level, message) = match.destructured
+        val [time, level, message] = match.destructured
         return ParsedCoreLogLine(
             timestampMillis = parseCoreLogTimestamp(time, timeZone),
             level = level,
@@ -62,7 +57,7 @@ internal fun parseCoreLogLine(
     }
 
     MihomoLogLineWithoutLevelRegex.matchEntire(trimmedLine)?.let { match ->
-        val (time, message) = match.destructured
+        val [time, message] = match.destructured
         return ParsedCoreLogLine(
             timestampMillis = parseCoreLogTimestamp(time, timeZone),
             level = defaultLevel,

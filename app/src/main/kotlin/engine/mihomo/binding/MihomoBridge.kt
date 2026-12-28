@@ -44,11 +44,6 @@ internal object MihomoBridge {
 
     private fun ensureInitialized() { check(initialized) }
 
-    fun coreVersion(): String {
-        ensureInitialized()
-        return Libclash.coreVersion()
-    }
-
     fun capabilities(): String {
         ensureInitialized()
         return Libclash.capabilities()
@@ -115,11 +110,15 @@ internal object MihomoBridge {
         portal: String,
         dns: String,
         congestionController: String,
+        mtu: Int,
         markSocket: (Int) -> Boolean,
-        querySocketUid: (protocol: Int, source: InetSocketAddress, target: InetSocketAddress) -> Int
+        querySocketUid: (protocol: Int, source: InetSocketAddress, target: InetSocketAddress) -> Int,
+        onFailure: () -> Unit,
     ) {
         ensureInitialized()
-        Libclash.startTunWithCongestionController(fd, stack, gateway, portal, dns, congestionController, object : TunInterface {
+        val callback = object : TunInterface {
+            override fun onTunFailure() = onFailure()
+
             override fun markSocket(fd: Int) {
                 check(markSocket(fd)) { "VpnService.protect failed" }
             }
@@ -131,7 +130,8 @@ internal object MihomoBridge {
                     parseInetSocketAddress(target)
                 )
             }
-        })
+        }
+        Libclash.startTun(fd, stack, gateway, portal, dns, congestionController, mtu, callback)
     }
 
     fun stopTun() {
@@ -145,6 +145,9 @@ internal object MihomoBridge {
     ) {
         ensureInitialized()
         Libclash.startTunContext(object : TunInterface {
+            // Protection-only contexts have no TUN worker.
+            override fun onTunFailure() = Unit
+
             override fun markSocket(fd: Int) {
                 check(markSocket(fd)) { "VpnService.protect failed" }
             }
@@ -223,7 +226,7 @@ internal object MihomoBridge {
         )
         response.errorOrNull()?.let { throw MihomoCoreException(it) }
 
-        return response.mapValues { (_, value) ->
+        return response.mapValues { [_, value] ->
             value.jsonPrimitive.intOrNull
                 ?: throw MihomoCoreException("Invalid group delay response")
         }

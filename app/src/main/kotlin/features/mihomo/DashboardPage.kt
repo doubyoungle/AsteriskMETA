@@ -98,6 +98,7 @@ import app.modes.RunModeTun
 import app.modes.RunModeTun2Socks
 import app.modes.isRootRunMode
 import app.navigation.MainDestination
+import engine.mihomo.MihomoBuiltInRuleTargets
 import engine.mihomo.mihomoModeName
 import engine.mihomo.raw.MihomoRawConfigParser
 import engine.mihomo.runtime.MihomoDelayStatus
@@ -144,6 +145,7 @@ import features.monitoring.resource.ProcessStatsSourceKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
@@ -218,7 +220,6 @@ fun MihomoDashboardPage(
         services.monitoring.state
             .map(::buildHomeMonitoringOverviewState)
             .distinctUntilChanged()
-            .sample(HomeUiSampleIntervalMillis.milliseconds)
     }.collectAsState(initial = services.homeMonitoringOverviewSnapshot())
     val navigator = LocalNavigator.current
     val isWideScreen = LocalIsWideScreen.current
@@ -368,11 +369,11 @@ fun MihomoDashboardPage(
                 // Equal row weights use the tallest card's intrinsic height for all four cards.
                 Column(
                     modifier = HomeContentModifier.height(IntrinsicSize.Max),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         MonitoringEntryCard(
                             title = stringResource(R.string.home_monitor_resource),
@@ -411,7 +412,7 @@ fun MihomoDashboardPage(
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth().weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         MonitoringEntryCard(
                             title = stringResource(R.string.home_monitor_traffic),
@@ -465,7 +466,7 @@ fun MihomoDashboardPage(
                             onClick = { navigator.push(AppRoute.NetworkMonitor) },
                             modifier = Modifier.weight(1f),
                         ) {
-                            val (ipv4, ipv6) = homeNetworkValues(monitoringOverviewState)
+                            val [ipv4, ipv6] = homeNetworkValues(monitoringOverviewState)
                             TileStackedMetric(label = stringResource(R.string.common_ipv4), value = ipv4)
                             Spacer(Modifier.height(2.dp))
                             TileStackedMetric(label = stringResource(R.string.common_ipv6), value = ipv6)
@@ -671,12 +672,22 @@ private fun HomeCurrentNodeRow(
     val activeNode = remember(runtime.proxies) { runtime.proxies.activeNodeId() }
     val testableNode = activeNode?.takeIf { id ->
         serviceEnabled && runtime.running && mihomoMode != MihomoModeDirect &&
-            !(id.providerName == null && id.name.uppercase() in HomeBuiltInOutbounds)
+            !(id.providerName == null && id.name.uppercase() in MihomoBuiltInRuleTargets)
     }
+    val title = if (mihomoMode == MihomoModeRule) {
+        runtime.proxies.ruleTarget?.takeIf { target -> runtime.proxies.allGroups.any { it.name == target } }
+            ?: stringResource(R.string.monitor_value_unknown)
+    } else {
+        stringResource(R.string.home_current_proxy)
+    }
+    val direct = mihomoMode == MihomoModeDirect || (nodeName == "DIRECT" && activeNode?.providerName == null)
     HomeChinRow(
         icon = Icons.Rounded.Dns,
-        title = stringResource(R.string.home_current_proxy),
-        value = nodeName ?: stringResource(R.string.home_no_proxy),
+        title = title,
+        value = when {
+            direct -> stringResource(R.string.mihomo_mode_direct)
+            else -> nodeName ?: stringResource(R.string.home_no_proxy)
+        },
         onClick = onOpenProxies,
     ) {
         if (testableNode != null) {
@@ -736,6 +747,7 @@ private fun HomeChinRow(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = value,
@@ -765,8 +777,8 @@ private fun NodeDelayChip(
     // Same reading as the proxy list, so both show one status for the node.
     val text = when {
         testing -> stringResource(R.string.mihomo_dashboard_network_detection_checking)
-        delayStatus == MihomoDelayStatus.Timeout -> stringResource(R.string.mihomo_proxies_delay_timeout)
-        delayStatus == MihomoDelayStatus.Failed -> stringResource(R.string.mihomo_proxies_delay_failed)
+        delayStatus == MihomoDelayStatus.Timeout -> stringResource(R.string.common_timeout)
+        delayStatus == MihomoDelayStatus.Failed -> stringResource(R.string.common_failed)
         delayStatus == null || delay == null -> stringResource(R.string.mihomo_proxies_delay_not_tested)
         else -> stringResource(R.string.monitor_milliseconds, delay)
     }
@@ -1151,7 +1163,7 @@ private fun HomeProviderUsageSummary(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
-                        text = stringResource(R.string.mihomo_profile_provider_usage_failed),
+                        text = stringResource(R.string.common_unavailable),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1218,7 +1230,7 @@ private fun HomeProviderUsageItemRow(item: MihomoProviderUsageItem) {
             )
 
             MihomoProviderUsageKind.Unavailable -> ProviderUsageStatus(
-                text = stringResource(R.string.mihomo_profile_provider_usage_unavailable),
+                text = stringResource(R.string.common_unavailable),
                 error = true,
             )
         }
@@ -1298,7 +1310,7 @@ private fun MonitoringEntryCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 12.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
             // Caption-sized title next to its glyph: the numbers below are what the tile is for.
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1317,7 +1329,7 @@ private fun MonitoringEntryCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             content()
         }
     }
@@ -1503,9 +1515,6 @@ private const val HomeUiSampleIntervalMillis = 1_000L
 
 private const val HomeServiceUptimePlaceholder = "--:--:--"
 
-// Mihomo's built-in outbounds; the core has no latency to report for them.
-private val HomeBuiltInOutbounds = setOf("DIRECT", "REJECT", "REJECT-DROP", "PASS", "COMPATIBLE")
-
 // The x axis keeps this many fixed columns no matter how many samples are buffered; the newest
 // sample sits in the rightmost column. It mirrors the sample limit of the home traffic state.
 private const val NetworkActivitySlotCount = HomeNetworkSampleLimit
@@ -1514,7 +1523,7 @@ private const val NetworkActivitySlotCount = HomeNetworkSampleLimit
 // keeps rows at 2.6 dot diameters instead, which is fine enough to read a burst.
 private const val NetworkActivityVerticalPitchScale = 2.6f
 
-private val HomeMonitoringTileHeight = 132.dp
+private val HomeMonitoringTileHeight = 126.dp
 
 private val NetworkActivityChartHeight = 120.dp
 private val NetworkActivityInlineHeadingWidth = 852.dp
@@ -1557,6 +1566,9 @@ private fun rememberServiceUptimeText(): String? {
             ProcessStatsSourceKind.CoreProcess
         } else {
             ProcessStatsSourceKind.VpnProcess
+        }
+        services.monitoring.state.first { state ->
+            state.resource.source == expectedSource && state.resource.uptimeMillis != null
         }
         while (true) {
             val resource = services.monitoring.state.value.resource
