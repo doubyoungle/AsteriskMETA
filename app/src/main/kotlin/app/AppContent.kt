@@ -64,7 +64,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -179,9 +178,9 @@ fun AppContent(
     val backStack = rememberNavBackStack(Route.Main)
     val navigator = remember { Navigator(backStack) }
 
-    // Even covering an editor can dispose its unsaved, composition-owned draft.
-    val editing = backStack.any { it.isFullScreenEditor }
     if (pendingAppProxyGroups != null) {
+        // Even covering an editor can dispose its unsaved, composition-owned draft.
+        val editing = backStack.any { it.isFullScreenEditor }
         val notifier = LocalAppServices.current.tipNotifier
         val deferredMessage = stringResource(R.string.app_proxy_groups_after_edit)
         LaunchedEffect(editing, pendingAppProxyGroups) {
@@ -197,15 +196,6 @@ fun AppContent(
             }
             onAppProxyGroupsOpened()
         }
-    } else if (!editing) {
-        // The application buffers notification taps during startup and while an editor is open.
-        val activityApplication = LocalContext.current.applicationContext as? AsteriskApplication
-        LaunchedEffect(activityApplication, navigator) {
-            activityApplication?.navigationRequests?.collect { route ->
-                while (navigator.backStackSize() > 1 && navigator.current() !is Route.Main) navigator.pop()
-                navigator.push(route)
-            }
-        }
     }
 
     NodeDelayAutoProbe(
@@ -215,6 +205,7 @@ fun AppContent(
     )
 
     MainScreenBackHandler(mainDestinationState, navigator)
+    features.updater.AppUpdateEffect(navigator, deferNavigation = pendingAppProxyGroups != null)
 
     val window = rememberAdaptiveWindow()
     // An editor hides the rail during its transition, but Home must not switch to the bottom bar.
