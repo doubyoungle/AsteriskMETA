@@ -3,7 +3,7 @@
          Keep section and resource order aligned across translations and sibling apps. -->
 
     <!-- Common -->
-    <string name="app_name">AsteriskMETA</string>
+    <string name="app_name" translatable="false">AsteriskMETA</string>
     <string name="code_editor_format_content_changed">Content changed during formatting. Tap format again.</string>
     <string name="code_editor_format_failed">Could not format the code. Check its syntax and try again.</string>
     <string name="code_editor_format_javascript">Format JavaScript</string>
@@ -15,7 +15,6 @@
     <string name="code_editor_replace_show">Show replacement</string>
     <string name="code_editor_search_case">Match case</string>
     <string name="code_editor_search_close">Close search</string>
-    <string name="code_editor_search_count">%1$d/%2$d</string>
     <string name="code_editor_search_hint">Find</string>
     <string name="code_editor_search_move">Drag to move search</string>
     <string name="code_editor_search_next">Next match</string>
@@ -25,10 +24,6 @@
     <string name="common_all">All</string>
     <string name="common_back">Back</string>
     <string name="common_basic">Basic</string>
-    <string name="editor_switch_unsaved_title">Unsaved changes</string>
-    <string name="editor_switch_unsaved_message">Save or discard your changes before switching to another entry.</string>
-    <string name="editor_switch_discard">Discard and switch</string>
-    <string name="editor_switch_cancel">Keep editing</string>
     <string name="common_cancel">Cancel</string>
     <string name="common_clear">Clear</string>
     <string name="common_clipboard_empty">Clipboard is empty</string>
@@ -51,15 +46,15 @@
     <string name="common_export_to_clipboard">Export to clipboard</string>
     <string name="common_failed">Failed</string>
     <string name="common_import_from_clipboard">Import from clipboard</string>
-    <string name="common_ipv4">IPv4</string>
-    <string name="common_ipv6">IPv6</string>
-    <string name="common_merge_import">Merge import</string>
+    <string name="common_ipv4" translatable="false">IPv4</string>
+    <string name="common_ipv6" translatable="false">IPv6</string>
+    <string name="common_merge">Merge</string>
     <string name="common_more_actions">More actions</string>
     <string name="common_new">New</string>
     <string name="common_no_matches">No matches</string>
     <string name="common_ok">OK</string>
+    <string name="common_progress_count" translatable="false">%1$d/%2$d</string>
     <string name="common_replace">Replace</string>
-    <string name="common_replace_existing">Replace existing</string>
     <string name="common_restore">Restore</string>
     <string name="common_retry">Retry</string>
     <string name="common_save">Save</string>
@@ -67,13 +62,19 @@
     <string name="common_timeout">Timeout</string>
     <string name="common_unavailable">Unavailable</string>
     <string name="common_update">Update</string>
+    <string name="editor_switch_cancel">Keep editing</string>
+    <string name="editor_switch_discard">Discard</string>
+    <string name="editor_switch_unsaved_message">Unsaved changes will be lost.</string>
+    <string name="editor_switch_unsaved_title">Switch entries?</string>
     <string name="string_list_empty">No entries added</string>
     <string name="string_list_item_empty">Entry cannot be empty</string>
     <string name="string_list_line_error">Line %1$d: %2$s</string>
     <string name="string_list_pending_value">Finish adding or editing this value before saving</string>
 
     <!-- Navigation -->
+    <string name="nav_collapse_sidebar">Collapse sidebar</string>
     <string name="nav_dashboard">Home</string>
+    <string name="nav_expand_sidebar">Expand sidebar</string>
     <string name="nav_profiles">Profiles</string>
     <string name="nav_proxies">Proxies</string>
 
@@ -89,20 +90,19 @@
     <string name="home_monitor_traffic">Traffic</string>
     <string name="home_network_activity">Network activity</string>
     <string name="home_no_network_activity">No activity yet</string>
-    <string name="home_waiting_for_network_samples">Waiting for traffic data</string>
     <string name="home_no_proxy">No proxy selected</string>
     <string name="home_no_subscription">No subscription usage is available for this profile</string>
     <string name="home_run_mode_bpf2socks" translatable="false">BPF2SOCKS</string>
     <string name="home_run_mode_tproxy" translatable="false">TPROXY</string>
     <string name="home_run_mode_tun" translatable="false">TUN</string>
     <string name="home_run_mode_tun2socks" translatable="false">TUN2SOCKS</string>
+    <string name="home_service_applying">Applying…</string>
     <string name="home_service_disabled">Stopped</string>
     <string name="home_service_enabled">Running</string>
     <string name="home_service_start">Start service</string>
     <string name="home_service_starting">Starting…</string>
     <string name="home_service_stop">Stop service</string>
     <string name="home_service_stopping">Stopping…</string>
-    <string name="home_service_applying">Applying…</string>
     <string name="home_service_uptime">Run time: %1$s</string>
     <string name="home_subscription_expiry">Expires %1$s</string>
     <string name="home_subscription_remaining">Remaining</string>
@@ -110,7 +110,8 @@
     <string name="home_subscription_total">Total</string>
     <string name="home_subscription_used">Used</string>
     <string name="home_traffic_today">Today</string>
-    <string name="home_value_unavailable">—</string>
+    <string name="home_value_unavailable" translatable="false">—</string>
+    <string name="home_waiting_for_network_samples">Waiting for traffic data</string>
     <string name="mihomo_dashboard_network_detection_checking">Checking…</string>
     <string name="mihomo_dashboard_no_profile">No profile</string>
     <string name="mihomo_dashboard_start_empty_profile">The selected profile has no YAML content</string>
@@ -120,26 +121,61 @@
     <string name="mihomo_mode_global">Global</string>
     <string name="mihomo_mode_rule">Rule</string>
 
+    <!-- Tailscale -->
+    <string name="tailscale_action_failed">Operation failed. Refresh the status and try again.</string>
+    <string name="tailscale_active_exit">Current exit</string>
+    <string name="tailscale_approval">Waiting for approval</string>
+    <string name="tailscale_connected">Connected</string>
+    <string name="tailscale_connecting">Connecting…</string>
+    <string name="tailscale_connection_type">Connection type</string>
+    <string name="tailscale_current">Current node</string>
+    <string name="tailscale_device_info">Device details</string>
+    <string name="tailscale_devices_title">Tailscale devices</string>
+    <string name="tailscale_exit">Exit node</string>
+    <string name="tailscale_exit_capable">Exit</string>
+    <string name="tailscale_expires">Key expiry</string>
+    <string name="tailscale_find">Search devices</string>
+    <string name="tailscale_host">Device name</string>
+    <string name="tailscale_last_seen">Last seen</string>
+    <string name="tailscale_lock">Signature required</string>
+    <string name="tailscale_login_needed">Signed out</string>
+    <string name="tailscale_magic" translatable="false">MagicDNS</string>
+    <string name="tailscale_missing">No Tailscale nodes available</string>
+    <string name="tailscale_no_candidates">No exit nodes available</string>
+    <string name="tailscale_no_devices">No other devices</string>
+    <string name="tailscale_no_exit">None</string>
+    <string name="tailscale_offline">Offline (%1$d)</string>
+    <string name="tailscale_online">Online (%1$d)</string>
+    <string name="tailscale_os">Operating system</string>
+    <string name="tailscale_relayed">Relayed</string>
+    <string name="tailscale_self_info">About this device</string>
+    <string name="tailscale_stopped">Disconnected</string>
+    <string name="tailscale_switching">Switching…</string>
+    <string name="tailscale_title" translatable="false">Tailscale</string>
+    <string name="tailscale_unknown">Unable to get Tailscale status</string>
+    <string name="tailscale_unreachable">Offline</string>
+    <string name="tailscale_unsupported">The current core does not support Tailscale management</string>
+
     <!-- Monitoring - Overview -->
+    <string name="monitor_connections_menu_sort">Sort by</string>
+    <string name="monitor_connections_menu_state">Connection state</string>
     <string name="monitor_copy_value">Copy value</string>
     <string name="monitor_data_stale">Data may be out of date</string>
     <string name="monitor_filter_app">Apps</string>
     <string name="monitor_filter_direct">Direct</string>
-    <string name="monitor_filter_dns">DNS</string>
+    <string name="monitor_filter_dns" translatable="false">DNS</string>
     <string name="monitor_filter_proxy">Proxy</string>
     <string name="monitor_filter_rules">Rules</string>
     <string name="monitor_loading">Loading live data…</string>
     <string name="monitor_milliseconds" translatable="false">%1$d ms</string>
-    <string name="monitor_rate_pair">↑ %1$s · ↓ %2$s</string>
-    <string name="monitor_speed_per_second">%1$s/s</string>
     <string name="monitor_no_samples">No samples yet. Paused intervals remain as gaps.</string>
+    <string name="monitor_rate_pair" translatable="false">↑ %1$s · ↓ %2$s</string>
     <string name="monitor_refresh">Refresh</string>
     <string name="monitor_service_not_enabled">Service not enabled</string>
-    <string name="monitor_connections_menu_state">Connection state</string>
-    <string name="monitor_connections_menu_sort">Sort by</string>
     <string name="monitor_sort_rate">Real-time rate</string>
     <string name="monitor_sort_started">Start time</string>
     <string name="monitor_sort_target">Target</string>
+    <string name="monitor_speed_per_second">%1$s/s</string>
     <string name="monitor_value_unknown">Unknown</string>
 
     <!-- Monitoring - Connections -->
@@ -150,7 +186,6 @@
     </plurals>
     <string name="monitor_connections_app_details">Connections from this app</string>
     <string name="monitor_connections_chain">Policy chain</string>
-    <string name="monitor_connections_provider_sources">Provider sources</string>
     <string name="monitor_connections_close_all">Close all connections</string>
     <string name="monitor_connections_close_all_confirm">Close all</string>
     <string name="monitor_connections_close_all_failed">Could not close all connections</string>
@@ -170,61 +205,63 @@
     <string name="monitor_connections_network">Network</string>
     <string name="monitor_connections_pause">Pause connection monitoring</string>
     <string name="monitor_connections_process">Process</string>
+    <string name="monitor_connections_provider_sources">Provider sources</string>
+    <string name="monitor_connections_rate">Rate</string>
     <string name="monitor_connections_resume">Resume connection monitoring</string>
     <string name="monitor_connections_rule">Rule</string>
     <string name="monitor_connections_search">Search connections</string>
-    <string name="monitor_connections_rate">Rate</string>
     <string name="monitor_connections_source">Source</string>
     <string name="monitor_connections_target">Target</string>
     <string name="monitor_connections_title">Connections</string>
-    <string name="monitor_overlay_minimize">Minimize to a floating icon</string>
-    <string name="monitor_overlay_restore">Restore connection monitor</string>
-    <string name="monitor_overlay_title">Connection monitor</string>
-    <string name="monitor_overlay_total_upload">Session upload</string>
-    <string name="monitor_overlay_total_download">Session download</string>
-    <string name="monitor_overlay_permission">Allow display over other apps to open the connection monitor.</string>
-    <string name="monitor_overlay_open_failed">Could not open the connection monitor overlay.</string>
     <string name="monitor_connections_total">Total connections</string>
     <string name="monitor_connections_unknown_source">Unknown source</string>
+    <string name="monitor_connections_upload">Upload</string>
+    <string name="monitor_overlay_minimize">Minimize to a floating icon</string>
+    <string name="monitor_overlay_open_failed">Could not open the connection monitor overlay.</string>
+    <string name="monitor_overlay_permission">Allow display over other apps to open the connection monitor.</string>
+    <string name="monitor_overlay_restore">Restore connection monitor</string>
+    <string name="monitor_overlay_title">Connection monitor</string>
+    <string name="monitor_overlay_total_download">Session download</string>
+    <string name="monitor_overlay_total_upload">Session upload</string>
+
     <!-- Monitoring - DNS -->
-    <string name="monitor_dns_cached">Cached</string>
-    <string name="monitor_dns_empty">No DNS lookups</string>
     <string name="monitor_dns_answered">Answered</string>
-    <string name="monitor_dns_filter">Filter</string>
-    <string name="monitor_dns_filter_clear">Clear filters</string>
-    <string name="monitor_dns_filter_upstream">Filter by upstream</string>
-    <string name="monitor_dns_filter_https">HTTPS/SVCB</string>
-    <string name="monitor_dns_filter_routes">Route</string>
-    <string name="monitor_dns_filter_types">Query type</string>
-    <string name="monitor_dns_detail_title">DNS details</string>
-    <string name="monitor_dns_detail_time">Time</string>
+    <string name="monitor_dns_cached">Cached</string>
+    <string name="monitor_dns_count">Recent lookups</string>
+    <string name="monitor_dns_detail_answer_source">Answer source</string>
+    <string name="monitor_dns_detail_answers">Answers</string>
+    <string name="monitor_dns_detail_delay">Delay</string>
     <string name="monitor_dns_detail_domain">Domain</string>
-    <string name="monitor_dns_detail_type">Query type</string>
+    <string name="monitor_dns_detail_outbound">Outbound</string>
+    <string name="monitor_dns_detail_rcode">Response code</string>
     <string name="monitor_dns_detail_route">Route</string>
     <string name="monitor_dns_detail_source">Source</string>
     <string name="monitor_dns_detail_status">Status</string>
-    <string name="monitor_dns_detail_rcode">Response code</string>
-    <string name="monitor_dns_detail_delay">Delay</string>
-    <string name="monitor_dns_detail_answers">Answers</string>
+    <string name="monitor_dns_detail_time">Time</string>
+    <string name="monitor_dns_detail_title">DNS details</string>
+    <string name="monitor_dns_detail_type">Query type</string>
+    <string name="monitor_dns_detail_uid" translatable="false">Android UID</string>
+    <string name="monitor_dns_empty">No DNS lookups</string>
+    <string name="monitor_dns_fake_ip">Fake IP</string>
+    <string name="monitor_dns_filter">Filter</string>
+    <string name="monitor_dns_filter_clear">Clear filters</string>
+    <string name="monitor_dns_filter_https" translatable="false">HTTPS/SVCB</string>
+    <string name="monitor_dns_filter_routes">Route</string>
+    <string name="monitor_dns_filter_types">Query type</string>
+    <string name="monitor_dns_filter_upstream">Filter by upstream</string>
+    <string name="monitor_dns_hosts">Hosts</string>
+    <string name="monitor_dns_local">Local response</string>
     <string name="monitor_dns_pause">Pause DNS monitoring</string>
     <string name="monitor_dns_resume">Resume DNS monitoring</string>
     <string name="monitor_dns_search">Search DNS lookups</string>
-    <string name="monitor_dns_count">Recent lookups</string>
+    <string name="monitor_dns_uid" translatable="false">UID %1$d</string>
     <string name="monitor_dns_unsupported">DNS events are unavailable with this core</string>
-    <string name="monitor_dns_detail_answer_source">Answer source</string>
-    <string name="monitor_dns_detail_outbound">Outbound</string>
-    <string name="monitor_dns_detail_uid">Android UID</string>
-    <string name="monitor_dns_uid">UID %1$d</string>
-    <string name="monitor_dns_hosts">Hosts</string>
-    <string name="monitor_dns_fake_ip">Fake IP</string>
-    <string name="monitor_dns_local">Local response</string>
     <string name="monitor_dns_upstream">Upstream</string>
-    <string name="monitor_connections_upload">Upload</string>
 
     <!-- Monitoring - Rules -->
+    <string name="monitor_rules_detail_policy">Policy</string>
     <string name="monitor_rules_detail_title">Rule details</string>
     <string name="monitor_rules_detail_type">Rule type</string>
-    <string name="monitor_rules_detail_policy">Policy</string>
     <string name="monitor_rules_empty">No rules</string>
     <string name="monitor_rules_hits">Hits %1$d</string>
     <string name="monitor_rules_hits_total">Total hits</string>
@@ -232,14 +269,13 @@
     <string name="monitor_rules_never_hit">Never hit</string>
     <string name="monitor_rules_search">Search rules</string>
     <string name="monitor_rules_total">Total rules</string>
-
     <string name="monitor_rules_unknown_hit">Last hit unknown</string>
 
     <!-- Monitoring - Resources -->
     <string name="monitor_resource_15_minutes">15 minutes</string>
     <string name="monitor_resource_1_hour">1 hour</string>
     <string name="monitor_resource_active_connections">Active connections</string>
-    <string name="monitor_resource_card_cpu">CPU</string>
+    <string name="monitor_resource_card_cpu" translatable="false">CPU</string>
     <string name="monitor_resource_card_memory">Memory</string>
     <string name="monitor_resource_cpu">Process CPU</string>
     <string name="monitor_resource_cpu_average">CPU average</string>
@@ -300,39 +336,39 @@
     <string name="monitor_network_local_ipv6">Local IPv6</string>
     <string name="monitor_network_privacy">Probe privacy</string>
     <string name="monitor_network_privacy_body">The app contacts %1$s through the selected target to check your exit IP. Selecting a proxy group also sends the node IP to GeoJS for an ownership lookup. Results stay in memory.</string>
+    <string name="monitor_network_probe_blocked">The group blocked the request.</string>
     <string name="monitor_network_probe_cloudflare">Cloudflare Exit</string>
-    <string name="monitor_network_probe_general">General Exit</string>
-    <string name="monitor_network_probe_target">Measurement target</string>
     <string name="monitor_network_probe_current">Current network</string>
     <string name="monitor_network_probe_entry">Entry IP</string>
-    <string name="monitor_network_probe_exit">Exit IP</string>
     <string name="monitor_network_probe_entry_empty">No entry address</string>
-    <string name="monitor_network_probe_unsupported">The running core does not support this test.</string>
+    <string name="monitor_network_probe_exit">Exit IP</string>
+    <string name="monitor_network_probe_general">General Exit</string>
     <string name="monitor_network_probe_runtime_changed">The proxy service changed. Run the test again.</string>
-    <string name="monitor_network_probe_blocked">The group blocked the request.</string>
+    <string name="monitor_network_probe_target">Measurement target</string>
     <string name="monitor_network_probe_unallocated_ipv4">No IPv4 address allocated</string>
     <string name="monitor_network_probe_unallocated_ipv6">No IPv6 address allocated</string>
+    <string name="monitor_network_probe_unsupported">The running core does not support this test.</string>
     <string name="monitor_network_public">Public addresses</string>
     <string name="monitor_network_request_duration_value">Request duration %1$d ms</string>
     <string name="monitor_network_title">Network status</string>
 
     <!-- Proxy selection -->
     <string name="mihomo_proxies_delay_not_tested">Not tested</string>
-    <string name="mihomo_proxies_delay_testing_progress">%1$d/%2$d</string>
-    <string name="mihomo_proxies_groups">Proxy groups</string>
     <string name="mihomo_proxies_expand_groups">Show all proxy groups</string>
     <string name="mihomo_proxies_group_test">Test group</string>
-    <string name="mihomo_proxies_loading">Loading proxies…</string>
+    <string name="mihomo_proxies_groups">Proxy groups</string>
+    <string name="mihomo_proxies_interrupt_connections_failed">Could not close some connections through this proxy group</string>
     <string name="mihomo_proxies_jump_to_group">Jump to proxy group</string>
+    <string name="mihomo_proxies_loading">Loading proxies…</string>
     <string name="mihomo_proxies_locate_selected">Locate current proxy</string>
     <string name="mihomo_proxies_no_profile_summary">Add or import a Mihomo YAML profile before viewing and switching proxies.</string>
     <string name="mihomo_proxies_no_profile_title">No profile added</string>
-    <string name="mihomo_proxies_option_interrupt_connections">Interrupt connections</string>
-    <string name="mihomo_proxies_interrupt_connections_failed">Could not close some connections through this proxy group</string>
+    <string name="mihomo_proxies_open_main">Open main screen</string>
     <string name="mihomo_proxies_option_filter_not_selectable">Not selectable</string>
     <string name="mihomo_proxies_option_group_layout">Group layout</string>
     <string name="mihomo_proxies_option_group_layout_expandable">Expandable list</string>
     <string name="mihomo_proxies_option_group_layout_tabs">Top tabs</string>
+    <string name="mihomo_proxies_option_interrupt_connections">Interrupt connections</string>
     <string name="mihomo_proxies_option_layout">Proxy layout</string>
     <string name="mihomo_proxies_option_layout_auto">Automatic</string>
     <string name="mihomo_proxies_option_layout_double">Double</string>
@@ -347,17 +383,41 @@
     <string name="mihomo_proxies_search">Search proxies</string>
     <string name="mihomo_proxies_select_failed">Failed to switch proxy</string>
     <string name="mihomo_proxies_title">Proxies</string>
-    <string name="mihomo_proxies_open_main">Open main screen</string>
+
+    <!-- Notification panel app associations -->
+    <string name="app_proxy_groups_after_edit">App proxy groups will open when you exit the editor.</string>
+    <string name="app_proxy_groups_detecting">Identifying previous app…</string>
+    <string name="app_proxy_groups_enable">Locate group by app</string>
+    <string name="app_proxy_groups_granted">Granted</string>
+    <string name="app_proxy_groups_linked">Linked group: %1$s</string>
+    <string name="app_proxy_groups_missing">Linked group unavailable: %1$s</string>
+    <string name="app_proxy_groups_no_groups">No selectable groups loaded. Check the current profile or retry.</string>
+    <string name="app_proxy_groups_no_link">None</string>
+    <string name="app_proxy_groups_no_match">No matching proxy groups</string>
+    <string name="app_proxy_groups_not_granted">Not granted. Automatic positioning is paused.</string>
+    <string name="app_proxy_groups_open_permission">Open permission settings</string>
+    <string name="app_proxy_groups_permission">Usage access</string>
+    <string name="app_proxy_groups_permission_explanation">Allow usage access in system settings to identify the app used just before opening the panel. Only recent switch events are read when opening the panel. No background app monitoring is started.</string>
+    <string name="app_proxy_groups_permission_failed">Could not open usage access settings</string>
+    <string name="app_proxy_groups_profile_changed">Profile changed. Choose a group manually.</string>
+    <string name="app_proxy_groups_scope">Profile: %1$s. Links below apply only to this profile and the current Android user.</string>
+    <string name="app_proxy_groups_search">Search apps or packages</string>
+    <string name="app_proxy_groups_search_groups">Search proxy groups</string>
+    <string name="app_proxy_groups_start_service">Start the proxy service to load groups from a raw profile.</string>
+    <string name="app_proxy_groups_summary">When opening the notification panel, locate the group linked to the previous app. Nodes stay unchanged.</string>
+    <string name="app_proxy_groups_title">App proxy groups</string>
+    <string name="app_proxy_groups_unbound">No linked group</string>
+    <string name="app_proxy_groups_unknown">Previous app could not be identified. Choose a group manually.</string>
 
     <!-- Connection test -->
     <string name="connection_test_concurrent">Test concurrency</string>
+    <string name="connection_test_override_unified_delay">Override unified delay</string>
+    <string name="connection_test_override_unified_delay_raw_summary">Overrides disabled; unified delay follows the profile YAML</string>
+    <string name="connection_test_override_unified_delay_summary">Force unified-delay to true; when off, preserve the profile or script value</string>
     <string name="connection_test_scope_summary">Used for in-app manual delay tests and auto-switch checks</string>
     <string name="connection_test_settings_summary">Tune how the Mihomo URL test measures delay</string>
     <string name="connection_test_settings_title">Connection test</string>
     <string name="connection_test_timeout">Test timeout (ms)</string>
-    <string name="connection_test_override_unified_delay">Override unified delay</string>
-    <string name="connection_test_override_unified_delay_raw_summary">Overrides disabled; unified delay follows the profile YAML</string>
-    <string name="connection_test_override_unified_delay_summary">Force unified-delay to true; when off, preserve the profile or script value</string>
     <string name="connection_test_url">Test URL</string>
 
     <!-- Automatic switching -->
@@ -428,12 +488,12 @@
     <string name="settings_auto_switch_summary">Regions, failure threshold and check interval</string>
 
     <!-- Subscription groups -->
-    <string name="subscription_request_headers">Custom request headers (JSON)</string>
-    <string name="subscription_request_headers_invalid">Enter a JSON object with unique, valid header names and string values.</string>
     <string name="subscription_hwid_limit_reached">Subscription device limit reached</string>
     <string name="subscription_hwid_not_supported">HWID rejected by server</string>
-    <string name="subscription_install_config_failed">Failed to import subscription</string>
+    <string name="subscription_install_config_failed">Subscription import failed</string>
     <string name="subscription_install_config_invalid">Invalid subscription link</string>
+    <string name="subscription_request_headers">Custom request headers (JSON)</string>
+    <string name="subscription_request_headers_invalid">Enter a JSON object with unique, valid header names and string values.</string>
     <string name="subscription_update_result">Updated {profileCount} profiles</string>
     <string name="subscription_update_result_with_failed">Updated {profileCount} profiles, {failedCount} failed</string>
 
@@ -445,7 +505,6 @@
     <string name="mihomo_profile_add_method_title">Add profile</string>
     <string name="mihomo_profile_add_qr">QR code</string>
     <string name="mihomo_profile_add_qr_summary">Scan a clash:// or clashmeta:// import QR code</string>
-    <string name="mihomo_profile_add_url">URL</string>
     <string name="mihomo_profile_add_url_summary">Add a remote subscription URL and sync it now</string>
     <string name="mihomo_profile_age_secret_key">Age secret key</string>
     <string name="mihomo_profile_chip_local_file">Local</string>
@@ -456,10 +515,23 @@
     <string name="mihomo_profile_edit_url_content_hint">Edits are replaced the next time this subscription is updated.</string>
     <string name="mihomo_profile_expire_unlimited">Unlimited</string>
     <string name="mihomo_profile_http_subscription_warning_confirm">Save anyway</string>
-    <string name="mihomo_profile_http_subscription_warning_message">This subscription URL uses HTTP cleartext transport. The profile content may be read or modified in transit. Save only if you trust this source.</string>
+    <string name="mihomo_profile_http_subscription_warning_message">HTTP can expose the profile to interception or tampering. Only continue if you trust the source.</string>
     <string name="mihomo_profile_http_subscription_warning_title">HTTP subscription warning</string>
-    <string name="mihomo_profile_import_file_failed">Failed to import profile file</string>
-    <string name="mihomo_profile_import_qr_failed">Failed to import QR code</string>
+    <string name="mihomo_profile_import_file_failed">File import failed</string>
+    <string name="mihomo_profile_import_qr_failed">QR code import failed</string>
+    <string name="mihomo_import_title">Import profile</string>
+    <string name="mihomo_import_failed_title">Import failed</string>
+    <string name="mihomo_import_busy">Another task is in progress</string>
+    <string name="mihomo_import_finishing">Saving…</string>
+    <string name="mihomo_import_resources_failed">Missing resources</string>
+    <string name="mihomo_import_proxies">Proxy providers</string>
+    <string name="mihomo_import_rules">Rule sets</string>
+    <string name="mihomo_import_timeout">Request timed out</string>
+    <string name="mihomo_import_proxy_unavailable">No proxy available. Check provider dependencies.</string>
+    <string name="mihomo_import_unavailable">Load failed</string>
+    <string name="mihomo_import_anyway">Import anyway</string>
+    <string name="mihomo_import_incomplete">Profile imported. Some resources failed to load.</string>
+    <string name="mihomo_profile_saved_incomplete">Profile saved. Some resources failed to load.</string>
     <string name="mihomo_profile_imported">Profile imported</string>
     <string name="mihomo_profile_invalid_age_secret_key">Invalid Age secret key</string>
     <string name="mihomo_profile_invalid_qr_content">QR code does not contain a supported subscription link</string>
@@ -468,7 +540,7 @@
     <string name="mihomo_profile_last_sync">Synced {time}</string>
     <string name="mihomo_profile_missing">Profile does not exist</string>
     <string name="mihomo_profile_name">Name</string>
-    <string name="mihomo_profile_name_duplicate">%1$s(%2$d)</string>
+    <string name="mihomo_profile_name_duplicate" translatable="false">%1$s(%2$d)</string>
     <string name="mihomo_profile_name_placeholder">Leave blank to auto-assign on first sync</string>
     <string name="mihomo_profile_name_required">Enter a profile name</string>
     <string name="mihomo_profile_override_script">Override script</string>
@@ -526,17 +598,20 @@
     <string name="mihomo_profile_save_failed">Failed to save profile</string>
     <string name="mihomo_profile_save_sync_decrypting">Decrypting…</string>
     <string name="mihomo_profile_save_sync_downloading">Downloading…</string>
-    <string name="mihomo_profile_save_sync_failed_message">Sync failed during %1$s: %2$s\n\nYou can retry, save this temporarily unavailable profile anyway, or cancel and continue editing.</string>
+    <string name="mihomo_profile_save_sync_failed_message">%1$s failed. This profile is temporarily unavailable.\n\n%2$s</string>
     <string name="mihomo_profile_save_sync_failed_saved">Profile saved, but sync failed</string>
-    <string name="mihomo_profile_save_sync_failed_title">Profile sync failed</string>
-    <string name="mihomo_profile_save_sync_in_progress_title">Syncing profile</string>
-    <string name="mihomo_profile_save_sync_preparing">Preparing profile resources…</string>
-    <string name="mihomo_profile_save_sync_stage_decrypt">decryption</string>
-    <string name="mihomo_profile_save_sync_stage_download">download</string>
-    <string name="mihomo_profile_save_sync_stage_preparing">profile preparation</string>
-    <string name="mihomo_profile_save_sync_stage_verifying">profile verification</string>
-    <string name="mihomo_profile_save_sync_success">Profile synced and saved</string>
-    <string name="mihomo_profile_save_sync_verifying">Verifying profile…</string>
+    <string name="mihomo_profile_save_sync_failed_title">Sync failed</string>
+    <string name="mihomo_profile_save_sync_in_progress_title">Sync profile</string>
+    <string name="mihomo_profile_save_sync_preparing">Preparing resources…</string>
+    <string name="mihomo_profile_save_sync_stage_decrypt">Decryption</string>
+    <string name="mihomo_profile_save_sync_stage_download">Download</string>
+    <string name="mihomo_profile_save_sync_stage_preparing">Resource preparation</string>
+    <string name="mihomo_profile_save_sync_stage_verifying">Validation</string>
+    <string name="mihomo_profile_save_sync_success">Profile saved</string>
+    <string name="mihomo_profile_loading_resources">Loading resources…</string>
+    <string name="mihomo_profile_providers_unavailable">Some resources failed to load. Tap to review and retry.</string>
+    <string name="mihomo_profile_standby_failed">Couldn’t load the profile. Check the configuration or logs.</string>
+    <string name="mihomo_profile_save_sync_verifying">Validating…</string>
     <string name="mihomo_profile_selected">Selected</string>
     <string name="mihomo_profile_sync">Sync</string>
     <string name="mihomo_profile_sync_all">Update all subscriptions</string>
@@ -551,8 +626,8 @@
     <string name="mihomo_profile_traffic_usage">Used %1$s / Total %2$s</string>
     <string name="mihomo_profile_update_interval">Update interval (hours)</string>
     <string name="mihomo_profile_update_via_proxy">Update via proxy</string>
-    <string name="mihomo_profile_url">URL</string>
-    <string name="mihomo_profile_user_agent">User-Agent</string>
+    <string name="mihomo_profile_url" translatable="false">URL</string>
+    <string name="mihomo_profile_user_agent" translatable="false">User-Agent</string>
     <string name="mihomo_profiles_title">Profile management</string>
     <string name="settings_value_not_configured">Not configured</string>
 
@@ -695,49 +770,14 @@
     <string name="mihomo_rule_unknown_type">Unrecognized rule type; it is passed to the core as written</string>
 
     <!-- Override scripts -->
-    <string name="mihomo_override_script_add">Add script</string>
     <string name="mihomo_override_script_actions">Script actions</string>
-    <string name="mihomo_override_script_add_manual_summary">Write a script in the JavaScript editor</string>
+    <string name="mihomo_override_script_add">Add script</string>
     <string name="mihomo_override_script_add_file_summary">Import a local .js file</string>
+    <string name="mihomo_override_script_add_manual_summary">Write a script in the JavaScript editor</string>
     <string name="mihomo_override_script_add_url_summary">Add a remote script by URL</string>
-    <string name="mihomo_override_script_import_url">Import from URL</string>
-    <string name="mihomo_override_script_import_action">Import</string>
-    <string name="mihomo_override_script_http_warning_title">HTTP script warning</string>
-    <string name="mihomo_override_script_http_warning_message">This script URL uses HTTP cleartext transport. The script may be read or modified in transit. Import only if you trust this source.</string>
-    <string name="mihomo_override_script_http_warning_save_message">This script URL uses HTTP. Future updates can be read or modified in transit. Save only if you trust this source.</string>
-    <string name="mihomo_override_script_http_warning_confirm">Import anyway</string>
-    <string name="mihomo_override_script_name_placeholder">Leave blank to name it automatically</string>
-    <string name="mihomo_override_script_import_default_name">Override script</string>
-    <string name="mihomo_override_script_imported">Script imported</string>
-    <string name="mihomo_override_script_update_all_cancelled">Update cancelled. {updatedCount} updated, {unchangedCount} already up to date, {failedCount} failed, {remainingCount} not processed</string>
-    <string name="mihomo_override_script_update_all_in_progress">Updating URL scripts</string>
-    <string name="mihomo_override_script_update_all_progress">%1$d / %2$d</string>
-    <string name="mihomo_override_script_update_all_result">{updatedCount} updated, {unchangedCount} already up to date, {failedCount} failed</string>
-    <string name="mihomo_override_script_updated">Script updated</string>
-    <string name="mihomo_override_script_current">The script is already up to date</string>
     <string name="mihomo_override_script_changed">The script changed. Try again.</string>
-    <string name="mihomo_override_script_replace_title">Replace script content?</string>
-    <string name="mihomo_override_script_replace_message">Replace the contents of “%1$s” with the selected file.</string>
-    <string name="mihomo_override_script_import_in_progress">Importing script</string>
-    <string name="mihomo_override_script_update_in_progress">Updating script</string>
-    <string name="mihomo_override_script_replace_in_progress">Preparing to replace script</string>
-    <string name="mihomo_override_script_reading">Reading file…</string>
-    <string name="mihomo_override_script_downloading">Downloading script…</string>
-    <string name="mihomo_override_script_validating">Validating script…</string>
-    <string name="mihomo_override_script_import_failed">Could not import script</string>
-    <string name="mihomo_override_script_update_failed">Could not update script</string>
-    <string name="mihomo_override_script_replace_failed">Could not replace script</string>
-    <string name="mihomo_override_script_select_again">Choose file</string>
     <string name="mihomo_override_script_choose_js">Choose a .js file.</string>
-    <string name="mihomo_override_script_picker_failed">Could not open the system file picker.</string>
-    <string name="mihomo_override_script_read_failed">Could not read the script file.</string>
-    <string name="mihomo_override_script_download_failed">Could not download the script. Check the link and your connection.</string>
-    <string name="mihomo_override_script_http_failed">The server returned HTTP %1$d.</string>
-    <string name="mihomo_override_script_invalid_encoding">The script must be encoded as UTF-8.</string>
-    <string name="mihomo_override_script_empty">The script is empty.</string>
-    <string name="mihomo_override_script_too_large">The script contents, name, and source URL together must fit within %1$d MB.</string>
-    <string name="mihomo_override_script_invalid_content">Check the script’s JavaScript syntax and top-level code.</string>
-    <string name="mihomo_override_script_missing_main">The script must define main(config).</string>
+    <string name="mihomo_override_script_current">The script is already up to date</string>
     <string name="mihomo_override_script_debug_copy">Copy report</string>
     <string name="mihomo_override_script_debug_error">Error</string>
     <string name="mihomo_override_script_debug_logs">Console</string>
@@ -758,19 +798,54 @@
     </plurals>
     <string name="mihomo_override_script_delete_title">Delete override script?</string>
     <string name="mihomo_override_script_deleted">Script deleted</string>
+    <string name="mihomo_override_script_download_failed">Could not download the script. Check the link and your connection.</string>
+    <string name="mihomo_override_script_downloading">Downloading script…</string>
     <string name="mihomo_override_script_duplicate_name">{name} copy</string>
     <string name="mihomo_override_script_edit">Edit script</string>
+    <string name="mihomo_override_script_empty">The script is empty.</string>
     <string name="mihomo_override_script_empty_summary">Add a JavaScript override to modify a profile.</string>
+    <string name="mihomo_override_script_http_failed">The server returned HTTP %1$d.</string>
+    <string name="mihomo_override_script_http_warning_confirm">Import anyway</string>
+    <string name="mihomo_override_script_http_warning_message">HTTP exposes the script to interception and tampering. Import only if you trust the source.</string>
+    <string name="mihomo_override_script_http_warning_save_message">Future HTTP updates may be intercepted or altered. Save only if you trust the source.</string>
+    <string name="mihomo_override_script_http_warning_title">HTTP script warning</string>
+    <string name="mihomo_override_script_import_action">Import</string>
+    <string name="mihomo_override_script_import_default_name">Override script</string>
+    <string name="mihomo_override_script_import_failed">Could not import script</string>
+    <string name="mihomo_override_script_import_in_progress">Importing script</string>
+    <string name="mihomo_override_script_import_url">Import from URL</string>
+    <string name="mihomo_override_script_imported">Script imported</string>
+    <string name="mihomo_override_script_invalid_content">Check the script’s JavaScript syntax and top-level code.</string>
+    <string name="mihomo_override_script_invalid_encoding">The script must be encoded as UTF-8.</string>
     <plurals name="mihomo_override_script_line_count">
         <item quantity="one">%1$d line</item>
         <item quantity="other">%1$d lines</item>
     </plurals>
+    <string name="mihomo_override_script_missing_main">The script must define main(config).</string>
     <string name="mihomo_override_script_name">Script name</string>
+    <string name="mihomo_override_script_name_placeholder">Leave blank to name it automatically</string>
     <string name="mihomo_override_script_name_required">Enter a script name</string>
+    <string name="mihomo_override_script_picker_failed">Could not open the system file picker.</string>
     <plurals name="mihomo_override_script_profile_count">
         <item quantity="one">%1$d profile</item>
         <item quantity="other">%1$d profiles</item>
     </plurals>
+    <string name="mihomo_override_script_read_failed">Could not read the script file.</string>
+    <string name="mihomo_override_script_reading">Reading file…</string>
+    <string name="mihomo_override_script_replace_failed">Could not replace script</string>
+    <string name="mihomo_override_script_replace_in_progress">Preparing to replace script</string>
+    <string name="mihomo_override_script_replace_message">Replace the contents of “%1$s” with the selected file.</string>
+    <string name="mihomo_override_script_replace_title">Replace script content?</string>
+    <string name="mihomo_override_script_select_again">Choose file</string>
+    <string name="mihomo_override_script_too_large">The script contents, name, and source URL together must fit within %1$d MB.</string>
+    <string name="mihomo_override_script_update_all_cancelled">Update cancelled. {updatedCount} updated, {unchangedCount} already up to date, {failedCount} failed, {remainingCount} not processed</string>
+    <string name="mihomo_override_script_update_all_in_progress">Updating URL scripts</string>
+    <string name="mihomo_override_script_update_all_progress">%1$d / %2$d</string>
+    <string name="mihomo_override_script_update_all_result">{updatedCount} updated, {unchangedCount} already up to date, {failedCount} failed</string>
+    <string name="mihomo_override_script_update_failed">Could not update script</string>
+    <string name="mihomo_override_script_update_in_progress">Updating script</string>
+    <string name="mihomo_override_script_updated">Script updated</string>
+    <string name="mihomo_override_script_validating">Validating script…</string>
     <string name="mihomo_override_scripts_count">{count} scripts</string>
     <string name="mihomo_override_scripts_title">Override scripts</string>
 
@@ -781,8 +856,6 @@
     <string name="settings_dns_domain">Domain</string>
     <string name="settings_dns_domain_invalid">Invalid DNS domain rule</string>
     <string name="settings_dns_enhanced_mode">Enhanced mode</string>
-    <string name="settings_dns_store_fake_ip">Persist FakeIP mappings</string>
-    <string name="settings_dns_store_fake_ip_summary">Keep the same FakeIP address for each domain after restart</string>
     <string name="settings_dns_fake_ip_filter">Fake IP filter</string>
     <string name="settings_dns_fake_ip_range">Fake IP range</string>
     <string name="settings_dns_fallback">Fallback</string>
@@ -808,6 +881,8 @@
     <string name="settings_dns_section_nameserver">Nameservers</string>
     <string name="settings_dns_section_policy">Policy</string>
     <string name="settings_dns_server_invalid">Invalid Mihomo DNS server</string>
+    <string name="settings_dns_store_fake_ip">Persist FakeIP mappings</string>
+    <string name="settings_dns_store_fake_ip_summary">Keep the same FakeIP address for each domain after restart</string>
     <string name="settings_dns_summary">Override DNS, nameservers, policies, fallback filter</string>
     <string name="settings_dns_use_hosts">Use hosts</string>
     <string name="settings_dns_use_system_hosts">Use system hosts</string>
@@ -822,7 +897,6 @@
     <string name="proxy_error_dialog_mode_title">Mode: %1$s</string>
     <string name="proxy_error_dialog_occurred_at">Time: %1$s</string>
     <string name="proxy_error_dialog_service_log">Start log</string>
-    <string name="proxy_start_failed_open_app">Proxy failed to start. Open the app for details.</string>
     <string name="proxy_error_dialog_title">Failed to start proxy</string>
     <string name="proxy_service_apply_file_not_saved">The core applied the configuration, but the runtime file could not be saved</string>
     <string name="proxy_service_apply_not_prepared">Saved, but it could not be applied. The running service is unchanged: %1$s</string>
@@ -831,6 +905,7 @@
     <string name="proxy_service_auto_apply_failed">Unable to apply the update to the running service</string>
     <string name="proxy_service_started">Proxy service started</string>
     <string name="proxy_service_stopped">Proxy service stopped</string>
+    <string name="proxy_start_failed_open_app">Proxy failed to start. Open the app for details.</string>
     <string name="settings_proxy_bpf2socks">Proxy settings (BPF2SOCKS)</string>
     <string name="settings_proxy_tproxy">Proxy settings (TPROXY)</string>
     <string name="settings_proxy_tun">Proxy settings (TUN)</string>
@@ -841,48 +916,47 @@
     <string name="settings_run_mode_tproxy">TPROXY (ROOT)</string>
     <string name="settings_run_mode_tun">TUN (ROOT)</string>
     <string name="settings_run_mode_tun2socks">TUN2SOCKS (ROOT)</string>
-    <string name="settings_run_mode_vpn_service">VPN Service</string>
+    <string name="settings_run_mode_vpn_service" translatable="false">VPN Service</string>
 
     <!-- VPN -->
+    <string name="auto_connect_permission_text">Tap to grant permission and start the VPN Service</string>
     <string name="error_vpn_permission_denied">VPN permission was not granted. VPN Service cannot be started</string>
     <string name="error_vpn_permission_launcher_missing">VPN permission launcher is not registered</string>
-    <string name="error_vpn_start_config_missing">VPN Service start configuration is missing</string>
     <string name="error_vpn_session_unavailable">Unable to publish the VPN session; the tunnel was not started</string>
+    <string name="error_vpn_start_config_missing">VPN Service start configuration is missing</string>
     <string name="error_vpn_tun_fd_unavailable">VPN TUN file descriptor is unavailable</string>
     <string name="error_vpn_tunnel_establish_failed">Unable to establish VPN tunnel</string>
-    <string name="settings_vpn_bypass_private_addresses">Bypass private addresses</string>
-    <string name="settings_vpn_bypass_private_addresses_summary">Exclude private addresses from the proxy core</string>
+    <string name="settings_auto_connect_summary">Start the VPN service on boot and restore its state after app updates</string>
     <string name="settings_vpn_append_http_proxy">Append HTTP proxy</string>
     <string name="settings_vpn_append_http_proxy_summary">Supported apps use HTTP proxy directly</string>
+    <string name="settings_vpn_bypass_private_addresses">Bypass private addresses</string>
+    <string name="settings_vpn_bypass_private_addresses_summary">Exclude private addresses from the proxy core</string>
+    <string name="settings_vpn_allow_bypass">Allow apps to bypass VPN</string>
+    <string name="settings_vpn_allow_bypass_summary">Apps can bind to other networks</string>
     <string name="settings_vpn_hev_tun">Use Hev TUN</string>
     <string name="settings_vpn_hev_tun_summary">Use hev-socks5-tunnel to create the TUN device</string>
-    <string name="settings_auto_connect_summary">Start the VPN service on boot and restore its state after app updates</string>
-    <string name="auto_connect_permission_text">Tap to grant permission and start the VPN Service</string>
     <string name="settings_vpn_local_dns">Enable DNS hijacking</string>
     <string name="settings_vpn_local_dns_summary">Use the core to handle DNS requests</string>
 
     <!-- ROOT -->
+    <string name="error_app_list_enhancement_private_dns">Turn off Private DNS to use application list enhancement</string>
     <string name="error_bpf2socks_root_required">ROOT access is required for BPF2SOCKS mode</string>
     <string name="error_bpf2socks_start_failed">Failed to start BPF2SOCKS mode: %1$s</string>
+    <string name="error_root_tun_unsupported">%1$s does not support ROOT TUN</string>
     <string name="error_tproxy_root_required">ROOT access is required for TPROXY mode</string>
     <string name="error_tproxy_start_failed">Failed to start TPROXY mode: %1$s</string>
     <string name="error_tun2socks_root_required">ROOT access is required for TUN2SOCKS mode</string>
     <string name="error_tun2socks_start_failed">Failed to start TUN2SOCKS mode: %1$s</string>
     <string name="error_tun_root_required">ROOT access is required for TUN mode</string>
     <string name="error_tun_start_failed">Failed to start TUN mode: %1$s</string>
-    <string name="error_root_tun_unsupported">%1$s does not support ROOT TUN</string>
-    <string name="root_runtime_busy">The ROOT proxy service is busy. Try again in a moment.</string>
     <string name="root_foreign_owner_conflict">The ROOT proxy service is being used by %1$s. Stop it in %1$s and try again.</string>
+    <string name="root_runtime_busy">The ROOT proxy service is busy. Try again in a moment.</string>
     <string name="settings_app_list_enhancement">Application list enhancement</string>
     <string name="settings_app_list_enhancement_summary">Route system DNS by app list; isolate caches</string>
-    <string name="error_app_list_enhancement_private_dns">Turn off Private DNS to use application list enhancement</string>
-    <string name="settings_start_on_boot">Start on boot</string>
     <string name="settings_root_boot_script_failed">Failed to update start on boot</string>
     <string name="settings_root_boot_script_summary">Generate service.d startup script</string>
     <string name="settings_root_ebpf_bypass_direct_cidrs">Bypass direct addresses</string>
     <string name="settings_root_ebpf_bypass_direct_cidrs_summary">China lists by default; edit in Resource Management</string>
-    <string name="settings_root_deep_sleep">Enable deep sleep</string>
-    <string name="settings_root_deep_sleep_summary">Pause the core when the system enters deep sleep (experimental)</string>
     <string name="settings_root_ebpf_matcher">Enable eBPF matcher</string>
     <string name="settings_root_ebpf_matcher_summary">Faster large app lists and address filtering</string>
     <string name="settings_root_fake_icmp">Enable ICMP interception</string>
@@ -890,6 +964,9 @@
     <string name="settings_root_ipv6_disabler">Disable system IPv6</string>
     <string name="settings_root_ipv6_disabler_summary">Prevent WebRTC IPv6 address leaks</string>
     <string name="settings_root_required">No ROOT access detected!</string>
+    <string name="settings_root_sleep_support">Enable sleep support</string>
+    <string name="settings_root_sleep_support_summary">Reduce core background activity during sleep (experimental)</string>
+    <string name="settings_start_on_boot">Start on boot</string>
 
     <!-- Enhancement module -->
     <string name="enhancement_module_acknowledge">OK</string>
@@ -919,29 +996,27 @@
     <string name="settings_tun_bypass_rule_sets_picker_title">Rule sets</string>
     <string name="settings_tun_bypass_rule_sets_summary_none">No rule sets selected</string>
     <string name="settings_tun_bypass_rule_sets_summary_selected">Selected: {ruleSets}</string>
+    <string name="settings_tun_congestion_controller">TCP congestion control</string>
     <string name="settings_tun_dns_invalid">VPN DNS must be an IPv4 address</string>
-    <string name="settings_tun_ipv4_cidr">IPv4 CIDR</string>
+    <string name="settings_tun_ipv4_cidr" translatable="false">IPv4 CIDR</string>
     <string name="settings_tun_ipv4_cidr_invalid">Invalid IPv4 CIDR</string>
-    <string name="settings_tun_ipv6_cidr">IPv6 CIDR</string>
+    <string name="settings_tun_ipv6_cidr" translatable="false">IPv6 CIDR</string>
     <string name="settings_tun_ipv6_cidr_invalid">Invalid IPv6 CIDR</string>
-    <string name="settings_tun_mtu">MTU</string>
+    <string name="settings_tun_mtu" translatable="false">MTU</string>
     <string name="settings_tun_mtu_invalid">MTU must be 1280–65535</string>
     <string name="settings_tun_stack">TUN stack</string>
-    <string name="settings_tun_congestion_controller">TCP congestion control</string>
-    <string name="settings_tun_stack_gvisor">gVisor</string>
-    <string name="settings_tun_stack_mips">Mips</string>
+    <string name="settings_tun_stack_gvisor" translatable="false">gVisor</string>
+    <string name="settings_tun_stack_mips" translatable="false">Mips</string>
     <string name="settings_tun_stack_mixed">Mixed</string>
     <string name="settings_tun_stack_system">System</string>
     <string name="settings_tun_summary">TUN stack {stack}, MTU {mtu}, VPN DNS {vpnDns}, IPv4 {ipv4}, IPv6 {ipv6}</string>
     <string name="settings_tun_summary_without_dns">TUN stack {stack}, MTU {mtu}, IPv4 {ipv4}, IPv6 {ipv6}</string>
     <string name="settings_tun_summary_without_stack">MTU {mtu}, IPv4 {ipv4}, IPv6 {ipv6}</string>
     <string name="settings_tun_summary_without_stack_with_dns">MTU {mtu}, VPN DNS {vpnDns}, IPv4 {ipv4}, IPv6 {ipv6}</string>
-    <string name="settings_tun_vpn_dns">VPN DNS</string>
+    <string name="settings_tun_vpn_dns" translatable="false">VPN DNS</string>
 
     <!-- Local proxy -->
     <string name="settings_bpf2socks_bridge_port">BPF2SOCKS bridge port</string>
-    <string name="settings_proxy_ports_conflict">The proxy ports must be different.</string>
-    <string name="settings_root_socks5_port">Internal SOCKS5 port</string>
     <string name="settings_local_proxy">Local proxy settings</string>
     <string name="settings_local_proxy_dynamic_port">Dynamic local proxy port</string>
     <string name="settings_local_proxy_dynamic_port_summary">Automatically choose an available port when starting the service</string>
@@ -950,12 +1025,14 @@
     <string name="settings_local_proxy_password">Local proxy password</string>
     <string name="settings_local_proxy_port">Local proxy port</string>
     <string name="settings_local_proxy_port_invalid">Port must be 1–65535</string>
-    <string name="settings_local_proxy_summary_all_interfaces">0.0.0.0:{port}</string>
+    <string name="settings_local_proxy_summary_all_interfaces" translatable="false">0.0.0.0:{port}</string>
     <string name="settings_local_proxy_summary_bpf2socks">Bridge port {bridgePort}, SOCKS5 port {socksPort}</string>
-    <string name="settings_local_proxy_summary_fixed">127.0.0.1:{port}</string>
+    <string name="settings_local_proxy_summary_fixed" translatable="false">127.0.0.1:{port}</string>
     <string name="settings_local_proxy_summary_tproxy">Transparent proxy port {port}</string>
     <string name="settings_local_proxy_summary_tun2socks">TUN2SOCKS SOCKS5 port {port}</string>
     <string name="settings_local_proxy_username">Local proxy username</string>
+    <string name="settings_proxy_ports_conflict">The proxy ports must be different.</string>
+    <string name="settings_root_socks5_port">Internal SOCKS5 port</string>
     <string name="settings_transparent_proxy_port">Transparent proxy port</string>
 
     <!-- Tethering -->
@@ -1002,9 +1079,9 @@
     <string name="settings_sniffer_http_override_destination">HTTP override destination</string>
     <string name="settings_sniffer_http_ports">HTTP ports</string>
     <string name="settings_sniffer_override">Override sniffer</string>
-    <string name="settings_sniffer_override_summary">Replace the sniffer block in the selected Mihomo profile</string>
     <string name="settings_sniffer_override_destination">Override destination</string>
     <string name="settings_sniffer_override_destination_summary">Replace the connection destination with the sniffed domain</string>
+    <string name="settings_sniffer_override_summary">Replace the sniffer block in the selected Mihomo profile</string>
     <string name="settings_sniffer_parse_pure_ip">Parse pure IP connections</string>
     <string name="settings_sniffer_parse_pure_ip_summary">Force sniffing for all traffic whose domain could not be obtained</string>
     <string name="settings_sniffer_port_invalid">Invalid port or port range</string>
@@ -1112,13 +1189,13 @@
     <!-- Proxy apps -->
     <string name="proxy_app_list_clear_done">Selection cleared</string>
     <string name="proxy_app_list_clear_selection">Clear selection</string>
-    <string name="proxy_app_list_entry_summary">{package}</string>
+    <string name="proxy_app_list_fake_dns_requires_global">FakeIP in ROOT mode requires all-app mode</string>
     <string name="proxy_app_list_help">Help</string>
     <string name="proxy_app_list_help_blacklist">Blacklist mode: apps on the blacklist bypass the proxy; everything else uses it.</string>
     <string name="proxy_app_list_help_global">All-app mode: every app uses the proxy.</string>
     <string name="proxy_app_list_help_title">App proxy modes</string>
     <string name="proxy_app_list_help_whitelist">Whitelist mode: only apps on the whitelist use the proxy; everything else bypasses it.</string>
-    <string name="proxy_app_list_import_clipboard_message">Detected {count} apps. Choose how to import.</string>
+    <string name="proxy_app_list_import_clipboard_message">{count} detected</string>
     <string name="proxy_app_list_import_clipboard_title">Import app list</string>
     <string name="proxy_app_list_import_invalid_entry">Invalid app list entry</string>
     <string name="proxy_app_list_import_invalid_user">Invalid app user ID</string>
@@ -1131,7 +1208,6 @@
     <string name="proxy_app_list_loading">Loading apps…</string>
     <string name="proxy_app_list_mode_blacklist">Blacklist mode</string>
     <string name="proxy_app_list_mode_global">All-app mode</string>
-    <string name="proxy_app_list_fake_dns_requires_global">FakeIP in ROOT mode requires all-app mode</string>
     <string name="proxy_app_list_mode_whitelist">Whitelist mode</string>
     <string name="proxy_app_list_scan_china_apps">Scan Chinese apps</string>
     <string name="proxy_app_list_scan_china_done">Apps scanned: %1$d; Chinese apps found: %2$d</string>
@@ -1139,8 +1215,8 @@
     <string name="proxy_app_list_scan_china_progress">Scanned %1$d of %2$d, matched %3$d</string>
     <string name="proxy_app_list_scan_china_skipped_global">Skipped in all-app mode</string>
     <string name="proxy_app_list_search_label">Search apps</string>
-    <string name="proxy_app_list_show_system_apps">Show system apps</string>
     <string name="proxy_app_list_selected_apps">Selected apps (%1$d)</string>
+    <string name="proxy_app_list_show_system_apps">Show system apps</string>
     <string name="proxy_app_list_title">Proxy app list</string>
     <string name="settings_app_management_summary">Choose which installed apps use the proxy and how</string>
 
@@ -1155,6 +1231,12 @@
     <string name="settings_geodata_loader_summary">Memconservative saves memory but loads slower</string>
     <string name="settings_geodata_mode">Geodata mode</string>
     <string name="settings_geodata_mode_summary">Use geodata files for GeoIP rules</string>
+    <string name="settings_resource_cidr_editor_changed">The file changed after it was opened. Reopen it before saving.</string>
+    <string name="settings_resource_cidr_editor_empty">The resource file cannot be blank</string>
+    <string name="settings_resource_cidr_editor_hint">Enter one CIDR of the matching address family per line. Use # for comments.</string>
+    <string name="settings_resource_cidr_editor_invalid_line">Invalid CIDR or wrong address family on line %1$d</string>
+    <string name="settings_resource_cidr_editor_save_failed">Could not save this resource file</string>
+    <string name="settings_resource_cidr_editor_saved">%1$s saved</string>
     <string name="settings_resource_file_update_queued">Queued for update</string>
     <string name="settings_resource_file_updated">{name} updated</string>
     <string name="settings_resource_file_updating">Updating resource file</string>
@@ -1163,12 +1245,6 @@
     <string name="settings_resource_files_auto_update_title">Automatic resource updates</string>
     <string name="settings_resource_files_core_files">Core files</string>
     <string name="settings_resource_files_files">Resource files</string>
-    <string name="settings_resource_cidr_editor_hint">Enter one CIDR of the matching address family per line. Use # for comments.</string>
-    <string name="settings_resource_cidr_editor_empty">The resource file cannot be blank</string>
-    <string name="settings_resource_cidr_editor_invalid_line">Invalid CIDR or wrong address family on line %1$d</string>
-    <string name="settings_resource_cidr_editor_changed">The file changed after it was opened. Reopen it before saving.</string>
-    <string name="settings_resource_cidr_editor_save_failed">Could not save this resource file</string>
-    <string name="settings_resource_cidr_editor_saved">%1$s saved</string>
     <string name="settings_resource_files_last_check">Last check {time}</string>
     <string name="settings_resource_files_missing">Missing</string>
     <string name="settings_resource_files_modify">Modify</string>
@@ -1249,29 +1325,29 @@
     <string name="option_chart_dots">Dots</string>
     <string name="option_chart_lines">Two lines</string>
     <string name="option_dark">Dark</string>
-    <string name="option_english">English</string>
+    <string name="option_english" translatable="false">English</string>
     <string name="option_follow_system">Follow system</string>
     <string name="option_light">Light</string>
+    <string name="option_main_switch_home_card">Home card</string>
+    <string name="option_main_switch_navigation_bar">Navigation bar</string>
     <string name="option_nav_bar_classic">Classic</string>
     <string name="option_nav_bar_compact">Compact</string>
-    <string name="option_simplified_chinese">中文（简体）</string>
+    <string name="option_quick_settings_tile_open_app">Open app</string>
+    <string name="option_quick_settings_tile_switch_proxy">Switch proxy</string>
+    <string name="option_simplified_chinese" translatable="false">中文（简体）</string>
     <string name="settings_app">Appearance</string>
+    <string name="settings_auto_hide_navigation_bar">Auto-hide navigation bar</string>
+    <string name="settings_auto_hide_navigation_bar_summary">Hide the bottom bar when scrolling up</string>
     <string name="settings_color_mode">Theme</string>
     <string name="settings_language">Language</string>
+    <string name="settings_main_switch_location">Main switch location</string>
+    <string name="settings_navigation_bar_style">Navigation bar style</string>
+    <string name="settings_network_activity_style">Network activity chart</string>
     <string name="settings_personalization">Personalization</string>
     <string name="settings_personalization_summary">Theme, accent color and interface behavior</string>
     <string name="settings_privacy">Privacy</string>
-    <string name="settings_theme_color">Accent color</string>
-    <string name="settings_network_activity_style">Network activity chart</string>
-    <string name="settings_navigation_bar_style">Navigation bar style</string>
-    <string name="settings_main_switch_location">Main switch location</string>
-    <string name="option_main_switch_navigation_bar">Navigation bar</string>
-    <string name="option_main_switch_home_card">Home card</string>
     <string name="settings_quick_settings_tile_long_press">Quick settings tile long press</string>
-    <string name="option_quick_settings_tile_open_app">Open app</string>
-    <string name="option_quick_settings_tile_switch_proxy">Switch proxy</string>
-    <string name="settings_auto_hide_navigation_bar">Auto-hide navigation bar</string>
-    <string name="settings_auto_hide_navigation_bar_summary">Hide the bottom bar when scrolling up</string>
+    <string name="settings_theme_color">Accent color</string>
     <string name="theme_color_blue">Default blue</string>
     <string name="theme_color_coffee">Coffee brown</string>
     <string name="theme_color_cyan">Cyan blue</string>
@@ -1292,8 +1368,8 @@
 
     <!-- Hide launcher icon -->
     <string name="settings_hide_launcher_icon">Hide launcher icon</string>
-    <string name="settings_hide_launcher_icon_summary">Open by dialing %1$s or long-pressing the QS tile</string>
     <string name="settings_hide_launcher_icon_confirm">The app will disappear from the launcher. Dial %1$s in the phone app to open it. Some OEM systems require the auto-start/background activity permission.</string>
+    <string name="settings_hide_launcher_icon_summary">Open by dialing %1$s or long-pressing the QS tile</string>
 
     <!-- Logs -->
     <string name="core_logs_title">Core logs</string>
@@ -1314,7 +1390,7 @@
         <item quantity="other">%1$d entries</item>
     </plurals>
     <string name="settings_log_level">Log level</string>
-    <string name="settings_logcat">Logcat</string>
+    <string name="settings_logcat" translatable="false">Logcat</string>
     <string name="settings_logs">Logs</string>
 
     <!-- About and licenses -->

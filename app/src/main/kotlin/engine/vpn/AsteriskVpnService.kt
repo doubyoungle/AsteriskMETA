@@ -21,9 +21,9 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import app.R
 import app.modes.ProxyAppListModeBlacklist
-import app.modes.ProxyAppListModeGlobal
 import app.modes.ProxyAppListModeWhitelist
 import androidx.core.app.NotificationCompat
+import engine.mihomo.BundledCore
 import engine.proxy.LocalProxyLoopbackAddress
 import engine.hevtun.writeConfigFile
 import engine.vpn.hevtun.HevTunRuntime
@@ -38,13 +38,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import features.mihomo.ProxySelectionActivity
-import system.getInstalledApplicationsCompat
-import utils.toTrimmedNonEmptyDistinctList
 import java.io.Closeable
 import java.io.File
 import java.net.InetSocketAddress
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.system.exitProcess
 
 @SuppressLint("VpnServicePolicy")
@@ -172,7 +171,8 @@ class AsteriskVpnService : VpnService() {
                             }.onFailure { error ->
                                 AndroidAppLogger.error(
                                     LogTag,
-                                    "Failed to start VPN Service type=${error.javaClass.simpleName}",
+                                    "VPN start failed",
+                                    error,
                                 )
                                 stopVpn()
                                 stopSelfOnMain(startId)
@@ -370,14 +370,13 @@ class AsteriskVpnService : VpnService() {
             tunFileDescriptor = null
         } else {
             val tunFd = tunFileDescriptor?.fd ?: error(getString(R.string.error_vpn_tun_fd_unavailable))
-            AndroidMihomoRuntime.startPreparedLocalProxy(
-                config = config,
-            )
+            AndroidMihomoRuntime.startPreparedLocalProxy()
             hevConfig.writeConfigFile(config.mtu, config.ipv4Address, config.ipv6Address)
             hevTunRuntime = HevTunRuntime().apply { start(hevConfig.configPath, tunFd) }
-            AndroidAppLogger.info(LogTag, "Started Hev TUN with VPN file descriptor")
         }
         running = true
+        val tun = if (hevConfig == null) "native" else "hev"
+        AndroidAppLogger.info(LogTag, "VPN started | core=${BundledCore.id} | tun=$tun")
     }
 
     private fun handleTunFailure(failedSession: Closeable) {
@@ -417,110 +416,63 @@ class AsteriskVpnService : VpnService() {
             }
         }
 
-        builder.applyApplicationPolicy(config)
+        builder.applyApplicationPolicy(config.applicationPolicy)
         builder.applyAppendHttpProxy(config)
+        if (config.allowBypass) builder.allowBypass()
 
         return builder.establish() ?: error(getString(R.string.error_vpn_tunnel_establish_failed))
     }
 
-    private fun Builder.applyApplicationPolicy(config: VpnServiceStartConfig): Builder {
-        val policy = config.applicationPolicy
-        val selfPackageName = packageName
-        when (policy.mode) {
-            ProxyAppListModeWhitelist -> {
-                val allowedCount = addAllowedApplications(policy.packageNames.filterNot { it.trim() == selfPackageName })
-                if (allowedCount == 0) {
-                    // An empty allowed list means "all apps" to Android, so use a full deny list instead.
-                    addDisallowedApplications(installedPackageNames())
+    private fun Builder.applyApplicationPolicy(policy: VpnApplicationPolicy) {
+        for (name in policy.effectivePackageNames(packageName)) {
+            try {
+                when (policy.mode) {
+                    ProxyAppListModeWhitelist -> addAllowedApplication(name)
+                    ProxyAppListModeBlacklist -> addDisallowedApplication(name)
                 }
+            } catch (error: PackageManager.NameNotFoundException) {
+                // Ignore uninstalled selections, but never let a whitelist collapse to all apps.
+                if (name == packageName) throw error
             }
-
-            ProxyAppListModeBlacklist -> {
-                addDisallowedApplications(policy.packageNames + selfPackageName)
-            }
-
-            ProxyAppListModeGlobal -> {
-                addDisallowedApplications(listOf(selfPackageName))
-            }
-
-            else -> Unit
         }
-        AndroidAppLogger.info(LogTag, "Excluded self package from VPN routing: $selfPackageName")
-        return this
     }
 
     private fun Builder.applyAppendHttpProxy(config: VpnServiceStartConfig): Builder {
         if (config.appendHttpProxyOptions.enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             setHttpProxy(ProxyInfo.buildDirectProxy(LocalProxyLoopbackAddress, config.appendHttpProxyOptions.port))
-            AndroidAppLogger.info(
-                LogTag,
-                "Appended VPN HTTP proxy: $LocalProxyLoopbackAddress:${config.appendHttpProxyOptions.port}",
-            )
         }
         return this
     }
 
-    private fun Builder.addAllowedApplications(packageNames: List<String>): Int {
-        return packageNames.toTrimmedNonEmptyDistinctList().count { packageName ->
-            addApplicationIfInstalled(packageName) {
-                addAllowedApplication(packageName)
-            }
-        }
-    }
-
-    private fun Builder.addDisallowedApplications(packageNames: List<String>): Int {
-        return packageNames.toTrimmedNonEmptyDistinctList().count { packageName ->
-            addApplicationIfInstalled(packageName) {
-                addDisallowedApplication(packageName)
-            }
-        }
-    }
-
-    private fun addApplicationIfInstalled(packageName: String, addApplication: () -> Unit): Boolean {
-        return runCatching {
-            addApplication()
-        }.fold(
-            onSuccess = { true },
-            onFailure = { error ->
-                if (error is PackageManager.NameNotFoundException) {
-                    false
-                } else {
-                    throw error
-                }
-            },
-        )
-    }
-
-    private fun installedPackageNames(): List<String> {
-        return packageManager.getInstalledApplicationsCompat()
-            .map { applicationInfo -> applicationInfo.packageName }
-            .distinct()
-    }
-
     private fun stopVpn(removeForeground: Boolean = true) {
         // The session is acquired before native startup, including starts that fail partway.
-        if (session != null) stopNativeRuntimes()
+        val runtimesStopped = session == null || stopNativeRuntimes()
         hevTunRuntime = null
-        runCatching {
+        val tunClosed = runCatching {
             tunFileDescriptor?.close()
         }.onFailure { error ->
             AndroidAppLogger.warn(LogTag, "Failed to close VPN TUN file descriptor", error)
-        }
+        }.isSuccess
         tunFileDescriptor = null
+        val wasRunning = running
         running = false
-        runCatching {
+        val sessionClosed = runCatching {
             session?.close()
         }.onFailure { error ->
             AndroidAppLogger.warn(LogTag, "Failed to close the VPN session", error)
-        }
+        }.isSuccess
         session = null
         if (removeForeground) stopForegroundNotification()
+        if (wasRunning && runtimesStopped && tunClosed && sessionClosed) {
+            AndroidAppLogger.info(LogTag, "VPN stopped")
+        }
     }
 
-    private fun stopNativeRuntimes() {
+    private fun stopNativeRuntimes(): Boolean {
+        val failed = AtomicBoolean()
         val tasks = buildList {
             hevTunRuntime?.let { runtime -> add("Hev TUN" to { runtime.stop() }) }
-            add("mihomo" to { AndroidMihomoRuntime.stop(resetCore = true) })
+            add("mihomo" to { if (!AndroidMihomoRuntime.stop(resetCore = true)) failed.set(true) })
         }
         val completion = CountDownLatch(tasks.size)
         val threads = tasks.map { [name, action] ->
@@ -528,7 +480,8 @@ class AsteriskVpnService : VpnService() {
                 runCatching {
                     action()
                 }.onFailure { error ->
-                    AndroidAppLogger.warn(LogTag, "Failed to stop $name while stopping VPN Service", error)
+                    failed.set(true)
+                    AndroidAppLogger.warn(LogTag, "VPN runtime stop failed | runtime=$name", error)
                 }.also {
                     completion.countDown()
                 }
@@ -550,6 +503,7 @@ class AsteriskVpnService : VpnService() {
             android.os.Process.killProcess(android.os.Process.myPid())
             exitProcess(0)
         }
+        return !failed.get()
     }
 
     private fun querySocketUid(

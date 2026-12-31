@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.dp
 import app.AppState
 import app.LocalAppServices
 import app.LocalAppStateStore
-import app.LocalIsWideScreen
 import app.LocalNavigator
 import app.LocalUpdateAppState
 import app.MihomoOverrideScriptState
@@ -125,7 +124,7 @@ internal fun MihomoOverrideScriptAddSheet(
                 onClick = onFile,
             )
             MihomoImportOption(
-                title = stringResource(R.string.mihomo_profile_add_url),
+                title = stringResource(R.string.mihomo_profile_url),
                 summary = stringResource(R.string.mihomo_override_script_add_url_summary),
                 icon = { Icon(Icons.Rounded.Link, contentDescription = null) },
                 onClick = onUrl,
@@ -140,7 +139,6 @@ internal fun MihomoOverrideScriptUrlImportPage(padding: PaddingValues) {
     val updateAppState = LocalUpdateAppState.current
     val stateStore = LocalAppStateStore.current
     val services = LocalAppServices.current
-    val isWideScreen = LocalIsWideScreen.current
     val focusManager = LocalFocusManager.current
     val transfer = rememberMihomoScriptImportOperation()
     val name = rememberTextFieldState()
@@ -195,11 +193,7 @@ internal fun MihomoOverrideScriptUrlImportPage(padding: PaddingValues) {
             )
         },
     ) { innerPadding ->
-        val contentPadding = pageContentPaddingWithCutout(
-            innerPadding = innerPadding,
-            outerPadding = padding,
-            isWideScreen = isWideScreen,
-        )
+        val contentPadding = pageContentPaddingWithCutout(innerPadding, padding)
         Column(
             modifier = Modifier
                 .pageReadableWidth(maxWidth = 800.dp)

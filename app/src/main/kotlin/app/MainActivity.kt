@@ -17,6 +17,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.WindowInsets
@@ -25,22 +28,17 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import app.modes.RunModeVpnService
-import com.journeyapps.barcodescanner.ScanContract
 import app.navigation.Route
-import data.AndroidAppStateStore
+import com.journeyapps.barcodescanner.ScanContract
 import data.AppSettingsPreferences
-import engine.mihomo.MihomoProfileContentStore
 import engine.vpn.AndroidVpnPermissionRequester
 import features.boot.BootAutoConnect
-import features.updater.AppUpdater
-import features.updater.AppUpdateNotifier
 import features.qr.AndroidQrCodeScanRequester
 import features.settings.locale.localizedAppContext
 import features.subscription.isSubscriptionInstallConfigUri
-import features.subscription.runtime.AndroidMihomoProfilePreparer
 import features.subscription.toSubscriptionInstallConfigOrNull
-import features.subscription.usecase.SubscriptionInstallConfigUseCase
-import features.subscription.usecase.subscriptionUpdateMessage
+import features.updater.AppUpdateNotifier
+import features.updater.AppUpdater
 import kotlinx.coroutines.launch
 import system.AndroidDocumentLauncher
 import system.AndroidLauncherIcon
@@ -48,6 +46,7 @@ import system.setRecentTasksHidden
 import ui.feedback.AndroidToastTipNotifier
 
 class MainActivity : ComponentActivity() {
+    private var pendingAppProxyGroups by mutableStateOf<Route.AppProxyGroupAssociations?>(null)
     private var pendingAutoConnect = false
     private var overlayPermissionPending = false
 
@@ -90,15 +89,6 @@ class MainActivity : ComponentActivity() {
         },
     )
     private val tipNotifier by lazy { AndroidToastTipNotifier(this) }
-
-    private val subscriptionInstallConfigUseCase by lazy {
-        val profilePreparer = AndroidMihomoProfilePreparer(this)
-        SubscriptionInstallConfigUseCase(
-            stateStore = AndroidAppStateStore.get(this),
-            profilePreparer = profilePreparer,
-            contentStore = MihomoProfileContentStore(this),
-        )
-    }
 
     private val startupPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -186,6 +176,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        pendingAppProxyGroups?.let { outState.putString(AppProxyGroupsPackageExtra, it.packageName) }
         if (overlayPermissionPending) outState.putBoolean(OverlayPermissionPendingKey, true)
     }
 
@@ -215,6 +206,13 @@ class MainActivity : ComponentActivity() {
         }
         backupFileCreator.registerLauncher { fileName ->
             backupFileCreatorLauncher.launch(fileName)
+        }
+        if (savedInstanceState == null) {
+            readAppProxyGroupsRequest(intent)
+        } else if (savedInstanceState.containsKey(AppProxyGroupsPackageExtra)) {
+            pendingAppProxyGroups = Route.AppProxyGroupAssociations(
+                packageName = savedInstanceState.getString(AppProxyGroupsPackageExtra),
+            )
         }
         showAppContent()
         lifecycleScope.launch {
@@ -283,6 +281,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        readAppProxyGroupsRequest(intent)
         handleExternalIntent(intent)
         readAutoConnectRequest(intent)
         readUpdateNotificationRequest(intent)
@@ -316,6 +315,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun readAppProxyGroupsRequest(intent: Intent?) {
+        if (intent?.action != OpenAppProxyGroupsAction) return
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        intent.action = null
+        pendingAppProxyGroups = Route.AppProxyGroupAssociations(intent.getStringExtra(AppProxyGroupsPackageExtra))
+    }
+
     private fun showAppContent() {
         enableEdgeToEdge()
         setContent {
@@ -334,6 +340,8 @@ class MainActivity : ComponentActivity() {
                 logFileCreator = logFileCreator::request,
                 requestVpnPermission = vpnPermissionRequester::request,
                 requestConnectionOverlayPermission = ::requestConnectionOverlayPermission,
+                pendingAppProxyGroups = pendingAppProxyGroups,
+                onAppProxyGroupsOpened = { pendingAppProxyGroups = null },
             )
         }
     }
@@ -348,21 +356,9 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
-        (application as AsteriskApplication).appScope.launch {
-            runCatching {
-                subscriptionInstallConfigUseCase.install(config)
-            }.onSuccess { result ->
-                tipNotifier.show(
-                    subscriptionUpdateMessage(
-                        result = result.updateResult,
-                        successTemplate = appString(R.string.subscription_update_result),
-                        failedTemplate = appString(R.string.subscription_update_result_with_failed),
-                    ),
-                )
-            }.onFailure { error ->
-                tipNotifier.showError(error, appString(R.string.subscription_install_config_failed))
-            }
-        }
+        intent.data = null
+        val app = application as AsteriskApplication
+        app.appScope.launch { app.profileImport.install(config) }
     }
 }
 
@@ -373,3 +369,6 @@ private val BackupFileMimeTypes = arrayOf(
 )
 
 private const val OverlayPermissionPendingKey = "connectionOverlayPermissionPending"
+
+internal const val OpenAppProxyGroupsAction = "app.action.OPEN_APP_PROXY_GROUPS"
+internal const val AppProxyGroupsPackageExtra = "app.extra.APP_PROXY_GROUPS_PACKAGE"

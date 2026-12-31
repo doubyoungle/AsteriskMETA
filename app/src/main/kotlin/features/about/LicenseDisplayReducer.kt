@@ -5,7 +5,6 @@ package features.about
 
 import app.ProjectInfo
 import features.about.license.Library
-import features.about.license.Scm
 
 internal fun List<Library>.forBundledCore(): List<Library> {
     if (ProjectInfo.CORE_ID != "meow") return this
@@ -16,7 +15,6 @@ internal fun List<Library>.forBundledCore(): List<Library> {
                 name = "Meow",
                 description = "Rust proxy core bundled with this build.",
                 website = "https://github.com/meow-rs/meow-rs",
-                scm = Scm(url = "https://github.com/meow-rs/meow-rs"),
                 licenses = listOf("MIT"),
             )
             "github:Asterisk4Magisk/AndroidLibClashLite" -> library.copy(

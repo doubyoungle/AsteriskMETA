@@ -51,6 +51,7 @@ internal fun AppState.withCompatibleCoreSettings(): AppState {
 @Serializable
 internal data class CoreCapabilities(
     val rootTun: Boolean = false,
+    val tailscale: Int = 0,
 ) {
     fun supportsRunMode(runMode: Int): Boolean {
         return runMode != RunModeTun || rootTun
@@ -82,6 +83,14 @@ internal object CoreCapabilitiesStore {
 
     suspend fun supportsRunMode(runMode: Int): Boolean =
         runMode != RunModeTun || loadCapabilities().await().supportsRunMode(runMode)
+
+    suspend fun supportsTailscale(): Boolean = try {
+        loadCapabilities().await().tailscale >= 1
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        false
+    }
 
     @Synchronized
     private fun loadCapabilities(): Deferred<CoreCapabilities> {

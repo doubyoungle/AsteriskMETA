@@ -8,12 +8,12 @@ import app.MihomoSubscriptionInfo
 import data.AndroidAppStateStore
 import data.AppSettingsPreferences
 import engine.mihomo.binding.MihomoBridge as Clash
-import engine.mihomo.binding.model.FetchOptions
+import engine.mihomo.binding.model.ProfileOptions
 import engine.mihomo.binding.model.FetchStatus
 import engine.mihomo.requireMihomoProfileSize
 import features.logs.AndroidAppLogger
-import features.resources.runtime.prepareMihomoResourceFilePaths
 import features.resources.runtime.skipsBundledCoreConfigCheck
+import features.subscription.decodeContentDispositionFilename
 import features.subscription.resolveSubscriptionRequestHeaders
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
@@ -24,13 +24,12 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import utils.decodeContentDispositionFilename
+import utils.writeAtomically
 
 internal sealed interface AndroidMihomoProfilePreparation {
     data class Success(
         val content: String,
         val subscriptionInfo: MihomoSubscriptionInfo,
-        val updateIntervalMillis: Long? = null,
         val remoteName: String? = null,
     ) : AndroidMihomoProfilePreparation
 
@@ -39,7 +38,6 @@ internal sealed interface AndroidMihomoProfilePreparation {
         val error: Throwable,
         val content: String? = null,
         val subscriptionInfo: MihomoSubscriptionInfo? = null,
-        val updateIntervalMillis: Long? = null,
         val remoteName: String? = null,
     ) : AndroidMihomoProfilePreparation
 }
@@ -58,9 +56,6 @@ internal class AndroidMihomoProfilePreparer(
         fetchOptions: AndroidSubscriptionFetchOptions,
         onStatus: (FetchStatus) -> Unit = {},
     ): AndroidMihomoProfilePreparation = mihomoCoreFetchLock.withLock {
-        val dataDir = withContext(Dispatchers.IO) {
-            File(appContext.prepareMihomoResourceFilePaths().dataDir)
-        }
         val processingDir = File(appContext.cacheDir, "$ProcessingDirPrefix-${System.nanoTime()}")
         var lastAction = if (profileContent == null) {
             FetchStatus.Action.FetchConfiguration
@@ -68,16 +63,22 @@ internal class AndroidMihomoProfilePreparer(
             FetchStatus.Action.Decrypting
         }
         var subscriptionInfo: MihomoSubscriptionInfo? = null
-        var updateIntervalMillis: Long? = null
         var remoteName: String? = null
+        fun prepared(content: String) = AndroidMihomoProfilePreparation.Success(
+            content = content,
+            subscriptionInfo = subscriptionInfo ?: MihomoSubscriptionInfo(),
+            remoteName = remoteName,
+        )
+
         try {
             withContext(Dispatchers.IO) {
-                prepareProcessingProfileDir(
-                    processingDir = processingDir,
-                    dataDir = dataDir,
-                    profileContent = profileContent,
-                    refreshProxyProviders = false,
-                )
+                check(processingDir.mkdir()) { "Unable to create profile directory" }
+                if (profileContent != null) {
+                    requireMihomoProfileSize(profileContent.length.toLong())
+                    val bytes = profileContent.toByteArray(Charsets.UTF_8)
+                    requireMihomoProfileSize(bytes.size.toLong())
+                    writeAtomically(File(processingDir, ConfigFileName)) { it.write(bytes) }
+                }
             }
             val statuses = Channel<FetchStatus>(Channel.UNLIMITED)
             try {
@@ -87,7 +88,6 @@ internal class AndroidMihomoProfilePreparer(
                             lastAction = status.action
                             if (status.action == FetchStatus.Action.SubscriptionInfo) {
                                 subscriptionInfo = status.toSubscriptionInfo()
-                                updateIntervalMillis = status.subUpdateInterval
                                 remoteName = decodeContentDispositionFilename(status.subContentDisposition)
                             }
                             onStatus(status)
@@ -102,19 +102,17 @@ internal class AndroidMihomoProfilePreparer(
                                 requestHeaders,
                             ) { AppSettingsPreferences(appContext).getOrCreateSubscriptionHwid() }
                         } else emptyMap()
-                        withMihomoAgeSecretKey(ageSecretKey) {
-                            Clash.fetchAndValid(
-                                path = processingDir,
-                                url = sourceUrl,
-                                options = FetchOptions(
-                                    force = profileContent == null,
-                                    userAgent = userAgent,
-                                    requestHeaders = headers,
-                                    proxy = fetchOptions.toCoreFetchProxy(),
-                                ),
-                                reportStatus = { status -> statuses.trySend(status) },
-                            )
-                        }
+                        Clash.prepareProfile(
+                            path = processingDir,
+                            url = if (profileContent == null) sourceUrl else "",
+                            options = ProfileOptions(
+                                userAgent = userAgent,
+                                requestHeaders = headers,
+                                proxy = fetchOptions.toCoreFetchProxy(),
+                                ageKey = ageSecretKey.trim(),
+                            ),
+                            reportStatus = { status -> statuses.trySend(status) },
+                        )
                     } finally {
                         statuses.close()
                         collector.join()
@@ -123,15 +121,7 @@ internal class AndroidMihomoProfilePreparer(
                 val content = withContext(Dispatchers.IO) {
                     processingDir.readPreparedProfileContent(ageSecretKey)
                 } ?: error("Configuration file is empty")
-                withContext(Dispatchers.IO) {
-                    copyProcessingProvidersBack(processingDir = processingDir, dataDir = dataDir)
-                }
-                AndroidMihomoProfilePreparation.Success(
-                    content = content,
-                    subscriptionInfo = subscriptionInfo ?: MihomoSubscriptionInfo(),
-                    updateIntervalMillis = updateIntervalMillis,
-                    remoteName = remoteName,
-                )
+                prepared(content)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
@@ -145,23 +135,14 @@ internal class AndroidMihomoProfilePreparer(
                 if (content != null && lastAction == FetchStatus.Action.Verifying &&
                     appContext.skipsBundledCoreConfigCheck(AndroidAppStateStore.get(appContext).state.value.runMode)
                 ) {
-                    AndroidAppLogger.warn(LogTag, "Bundled core check skipped for a custom ROOT core", error)
-                    withContext(Dispatchers.IO) {
-                        copyProcessingProvidersBack(processingDir = processingDir, dataDir = dataDir)
-                    }
-                    AndroidMihomoProfilePreparation.Success(
-                        content = content,
-                        subscriptionInfo = subscriptionInfo ?: MihomoSubscriptionInfo(),
-                        updateIntervalMillis = updateIntervalMillis,
-                        remoteName = remoteName,
-                    )
+                    AndroidAppLogger.debug(LogTag, "Bundled check skipped for custom ROOT core")
+                    prepared(content)
                 } else {
                     AndroidMihomoProfilePreparation.Failure(
                         action = lastAction,
                         error = localizeHwidError(error),
                         content = content,
                         subscriptionInfo = subscriptionInfo,
-                        updateIntervalMillis = updateIntervalMillis,
                         remoteName = remoteName,
                     )
                 }
@@ -201,5 +182,6 @@ private fun File.readPreparedProfileContent(ageSecretKey: String): String? {
     ).takeIf(String::isNotBlank)
 }
 
+private const val ConfigFileName = "config.yaml"
 private const val ProcessingDirPrefix = "mihomo-profile-processing"
 private const val LogTag = "MihomoProfilePreparer"

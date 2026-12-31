@@ -18,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val ArrivalSettleMillis = 120L
 private const val HighlightLifetimeMillis = 1_150L
@@ -67,7 +68,7 @@ internal class ProxyGroupLocator {
         }
         LaunchedEffect(highlight) {
             val active = highlight ?: return@LaunchedEffect
-            delay(HighlightLifetimeMillis)
+            delay(HighlightLifetimeMillis.milliseconds)
             if (highlight === active) highlight = null
         }
     }
@@ -115,7 +116,7 @@ internal class ProxyGroupLocator {
                         currentQuery.isBlank() || currentQuery != request.jumpQuery || !clearSearch(request.group)
                     ) return false
                     searchCleared = true
-                    withTimeoutOrNull(LayoutTimeoutMillis) {
+                    withTimeoutOrNull(LayoutTimeoutMillis.milliseconds) {
                         snapshotFlow { currentQuery.isEmpty() }.first { it }
                     }
                     withFrameNanos { }
@@ -127,7 +128,7 @@ internal class ProxyGroupLocator {
                     if (revealSelection(destination)) continue
                     if (destination == null) break
                     if (grid.layoutInfo.totalItemsCount <= destination.scrollItemIndex) {
-                        val ready = withTimeoutOrNull(LayoutTimeoutMillis) {
+                        val ready = withTimeoutOrNull(LayoutTimeoutMillis.milliseconds) {
                             snapshotFlow {
                                 val latest = target()
                                 latest == null || grid.layoutInfo.totalItemsCount > latest.scrollItemIndex
@@ -140,7 +141,7 @@ internal class ProxyGroupLocator {
                     if (pending !== request) break
                     var arrived = target()
                     if (request.jumpQuery != null && destination.sameRowAndNode(arrived)) {
-                        delay(ArrivalSettleMillis)
+                        delay(ArrivalSettleMillis.milliseconds)
                         if (pending !== request) break
                         arrived = target()
                     }

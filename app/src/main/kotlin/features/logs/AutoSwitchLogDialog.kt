@@ -42,6 +42,7 @@ import kotlinx.coroutines.delay
 import ui.components.AsteriskActionButton
 import java.text.DateFormat
 import java.util.Date
+import kotlin.time.Duration.Companion.milliseconds
 import ui.icons.AsteriskIcons as Icons
 
 /** Shows the running core's in-memory history; nothing is stored by the app. */
@@ -65,7 +66,7 @@ internal fun AutoSwitchLogDialog(
             loadFailed = result.isFailure
             unsupported = result.exceptionOrNull() is MihomoAutoSwitchUnsupportedException
             nowMillis = System.currentTimeMillis()
-            delay(AutoSwitchLogRefreshMillis)
+            delay(AutoSwitchLogRefreshMillis.milliseconds)
         }
     }
     val locale = LocalConfiguration.current.locales[0]

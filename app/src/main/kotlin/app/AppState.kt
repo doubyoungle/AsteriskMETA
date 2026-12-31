@@ -7,7 +7,7 @@ import engine.network.withoutIpv6FakeIpPool
 
 import app.modes.ColorModeSystem
 import app.modes.LanguageModeSystem
-import app.modes.MainSwitchLocationNavigationBar
+import app.modes.MainSwitchLocationHomeCard
 import app.modes.QuickSettingsTileLongPressOpenApp
 import app.modes.NavigationBarStyleClassic
 import app.modes.NetworkActivityStyleDotted
@@ -42,6 +42,7 @@ import engine.mihomo.DefaultMihomoGeodataLoader
 import engine.mihomo.MihomoDnsModeFakeIp
 import engine.mihomo.MihomoDnsModeRedirHost
 import engine.mihomo.MihomoSnifferProtocolOverrideFollowGlobal
+import features.mihomo.context.AppProxyGroupBinding
 import features.resources.ResourceFileSourceMetaCubeXGithub
 import features.settings.servicecontrol.ServiceControlSettings
 import features.settings.AutoSwitchSettings
@@ -60,7 +61,7 @@ data class AppState(
     val hideLauncherIcon: Boolean = false,
     val autoHideNavigationBar: Boolean = false,
     val navigationBarStyle: Int = NavigationBarStyleClassic,
-    val mainSwitchLocation: Int = MainSwitchLocationNavigationBar,
+    val mainSwitchLocation: Int = MainSwitchLocationHomeCard,
     val quickSettingsTileLongPress: Int = QuickSettingsTileLongPressOpenApp,
 
     val mihomoProfiles: List<MihomoProfileState> = DefaultMihomoProfiles,
@@ -76,6 +77,8 @@ data class AppState(
     val mihomoProxyLayout: Int = MihomoProxyLayoutAuto,
     val mihomoProxyGroupLayout: Int = MihomoProxyGroupLayoutTabs,
     val mihomoProxySort: Int = MihomoProxySortDefault,
+    val enableAppProxyGroupSelection: Boolean = false,
+    val appProxyGroupBindings: List<AppProxyGroupBinding> = emptyList(),
     val autoSwitch: AutoSwitchSettings = AutoSwitchSettings(),
     val mihomoTunStack: Int = MihomoTunStackMips,
     val mihomoTunCongestionController: String = DefaultMihomoTunCongestionController,
@@ -100,6 +103,7 @@ data class AppState(
     val localProxyUsername: String = "",
     val localProxyPassword: String = "",
     val enableVpnPrivateAddressBypass: Boolean = false,
+    val enableVpnAppBypass: Boolean = false,
     val enableVpnAppendHttpProxy: Boolean = false,
     val enableVpnHevTun: Boolean = false,
 
@@ -182,7 +186,7 @@ data class AppState(
     val enableAppListEnhancement: Boolean = false,
     val enableRootEbpfRules: Boolean = false,
     val enableRootEbpfDirectCidrBypass: Boolean = false,
-    val enableRootDeepSleep: Boolean = false,
+    val enableRootSleepSupport: Boolean = false,
     val enableRootFakeIcmp: Boolean = false,
     val enableRootIpv6Disabler: Boolean = false,
     val socks5ProxyPort: String = DefaultRootSocks5Port.toString(),

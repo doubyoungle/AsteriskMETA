@@ -70,14 +70,12 @@ internal object AndroidMihomoRuntime {
     fun ensureLoaded(
         context: Context,
         config: VpnServiceStartConfig,
-    ): Boolean {
+    ) {
         if (pendingVpnStart != null || VpnSession.isRunning(context)) {
             throw ConnectException("VPN session owns the Mihomo runtime")
         }
-        val previousProfile = activeProfile
         ensureLoadedLocked(context, config, tunCallbacks = null, subscribeCoreLogs = true)
         if (!running) owner = MihomoRuntimeOwner.Standby
-        return activeProfile !== previousProfile
     }
 
     @Synchronized
@@ -107,7 +105,6 @@ internal object AndroidMihomoRuntime {
                     stack = config.mihomoTunStack,
                     congestionController = config.mihomoTunCongestionController,
                     gateway = config.tunGatewayAddresses(),
-                    portal = "",
                     dns = if (config.enableLocalDns) VpnDefaults.IPV4_DNS_HIJACK_ALL else "",
                     markSocket = markSocket,
                     querySocketUid = querySocketUid,
@@ -120,19 +117,23 @@ internal object AndroidMihomoRuntime {
             throw error
         }
         markProxyRunning(nativeTun = true)
-        AndroidAppLogger.info(LogTag, "Started mihomo VPN runtime with profile ${config.mihomoProfilePath}")
     }
 
     @Synchronized
-    fun startPreparedLocalProxy(
-        config: VpnServiceStartConfig,
-    ) {
+    fun startPreparedLocalProxy() {
         markProxyRunning(nativeTun = false)
-        AndroidAppLogger.info(LogTag, "Started mihomo VPN runtime without native TUN using profile ${config.mihomoProfilePath}")
     }
 
     @Synchronized
-    fun stop(resetCore: Boolean = true) {
+    fun stop(resetCore: Boolean = true): Boolean {
+        var stopped = true
+        fun cleanup(step: String, action: () -> Unit) {
+            runCatching(action).onFailure { error ->
+                stopped = false
+                AndroidAppLogger.warn(LogTag, "Mihomo cleanup failed | step=$step", error)
+            }
+        }
+
         if (!loaded) {
             serviceStartedElapsedMillis = 0L
             running = false
@@ -140,11 +141,9 @@ internal object AndroidMihomoRuntime {
             tunContextRunning = false
             activeProfile = null
             owner = MihomoRuntimeOwner.None
-            runCatching { Clash.setAgeSecretKey(null) }
-                .onFailure { error -> AndroidAppLogger.warn(LogTag, "Failed to clear mihomo age secret key", error) }
             coreLogSubscriber?.stop()
             coreLogSubscriber = null
-            return
+            return stopped
         }
         val shouldStopTun = nativeTunRunning
         val shouldStopTunContext = tunContextRunning
@@ -154,25 +153,18 @@ internal object AndroidMihomoRuntime {
         tunContextRunning = false
         owner = MihomoRuntimeOwner.None
         if (shouldStopTun) {
-            runCatching { Clash.stopTun() }
-                .onFailure { error -> AndroidAppLogger.warn(LogTag, "Failed to stop mihomo TUN runtime", error) }
-        }
-        if (shouldStopTunContext) {
-            runCatching { Clash.stopTunContext() }
-                .onFailure { error -> AndroidAppLogger.warn(LogTag, "Failed to stop mihomo TUN context", error) }
+            cleanup("stop_tun") { Clash.stopTun() }
+        } else if (shouldStopTunContext) {
+            cleanup("stop_tun_context") { Clash.stopTunContext() }
         }
         if (resetCore) {
-            runCatching { Clash.reset() }
-                .onFailure { error -> AndroidAppLogger.warn(LogTag, "Failed to reset mihomo runtime", error) }
-            runCatching { Clash.clearSessionOverride() }
-                .onFailure { error -> AndroidAppLogger.warn(LogTag, "Failed to clear mihomo session override", error) }
-            runCatching { Clash.setAgeSecretKey(null) }
-                .onFailure { error -> AndroidAppLogger.warn(LogTag, "Failed to clear mihomo age secret key", error) }
+            cleanup("reset") { Clash.reset() }
             coreLogSubscriber?.stop()
             coreLogSubscriber = null
             loaded = false
             activeProfile = null
         }
+        return stopped
     }
 
     fun isLoaded(): Boolean {
@@ -194,7 +186,7 @@ internal object AndroidMihomoRuntime {
 
     suspend fun reloadProfile() {
         val profile = activeProfile ?: error("mihomo profile is not loaded")
-        setRuntimeAgeSecretKey(profile.signature.ageSecretKey)
+        Clash.setAgeSecretKey(profile.signature.ageSecretKey)
         withTimeout(DefaultLoadTimeoutMillis.milliseconds) {
             loadProfile(profile.directory, profile.content)
         }
@@ -204,7 +196,7 @@ internal object AndroidMihomoRuntime {
     fun updateAgeSecretKey(ageSecretKey: String?) {
         val profile = checkNotNull(activeProfile) { "Mihomo profile is not loaded" }
         val key = ageSecretKey.orEmpty()
-        setRuntimeAgeSecretKey(key)
+        Clash.setAgeSecretKey(key)
         activeProfile = LoadedMihomoProfile(
             directory = profile.directory,
             content = profile.content,
@@ -245,9 +237,8 @@ internal object AndroidMihomoRuntime {
                     // Both facades retain this context across reset/load.
                     tunCallbacks?.let(::installTunCallbacks)
                     Clash.reset()
-                    Clash.clearSessionOverride()
                     config.sessionOverride?.let(Clash::writeSessionOverride)
-                    setRuntimeAgeSecretKey(config.ageSecretKey)
+                    Clash.setAgeSecretKey(config.ageSecretKey)
                     loadProfile(profileDir, profileContent)
                 }
             }
@@ -260,6 +251,7 @@ internal object AndroidMihomoRuntime {
             nativeTunRunning = false
             tunContextRunning = false
             val _ = runCatching { Clash.stopTunContext() }
+            val _ = runCatching { Clash.reset() }
             throw error
         }
         loaded = true
@@ -268,8 +260,6 @@ internal object AndroidMihomoRuntime {
         nativeTunRunning = false
         tunContextRunning = tunCallbacks != null
         activeProfile = LoadedMihomoProfile(profileDir, profileContent, signature)
-        val source = if (profileContent == null) "file" else "memory"
-        AndroidAppLogger.info(LogTag, "Loaded mihomo runtime profile source=$source")
     }
 
     private fun syncCoreLogSubscriber(subscribe: Boolean) {
@@ -316,9 +306,13 @@ internal object AndroidMihomoRuntime {
     private const val DefaultLoadTimeoutMillis = 60_000L
 }
 
-private fun setRuntimeAgeSecretKey(ageSecretKey: String) {
-    Clash.setAgeSecretKey(ageSecretKey.trim().takeIf(String::isNotBlank))
+private enum class MihomoRuntimeOwner {
+    None,
+    Standby,
+    ProxyService,
 }
+
+private fun MihomoRuntimeOwner.canLifecycleRelease(): Boolean = this == MihomoRuntimeOwner.Standby
 
 private data class TunCallbacks(
     val markSocket: (Int) -> Boolean,

@@ -10,14 +10,13 @@ import utils.stringValue
 import utils.jsonArrayOrNull
 import utils.jsonObjectOrNull
 import engine.mihomo.binding.MihomoBridge as Clash
-import engine.mihomo.binding.model.ConfigurationOverride
 import engine.mihomo.binding.model.LogMessage
 import engine.mihomo.binding.model.Provider
-import engine.mihomo.binding.model.TunnelState
 import engine.mihomo.DefaultMihomoDelayTestUrl
 import engine.mihomo.DefaultMihomoDelayTimeoutMillis
 import engine.mihomo.MihomoAutoSwitchOptions
 import engine.mihomo.MihomoControlConfig
+import engine.mihomo.MihomoProviderRefreshResult
 import engine.network.DnsEventUpdate
 import engine.network.DnsEventsUnavailable
 import engine.network.ProxyIpProbeException
@@ -26,6 +25,7 @@ import engine.network.ProxyIpProbeResponse
 import engine.network.decodeDnsEvent
 import engine.proxy.RuntimeRouteRule
 import engine.vpn.AndroidMihomoRuntime
+import features.tailscale.TailscaleStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -113,7 +113,7 @@ internal class MihomoControlClient(
         request: ProxyIpProbeRequest,
         token: String,
     ): ProxyIpProbeResponse {
-        val [status, body] = proxyIpExchange(config, RuntimeJson.encodeToString(request), token)
+        val [status, body] = postAsterisk(config, "/asterisk/proxy-ip-probe", RuntimeJson.encodeToString(request), token)
         if (status != HttpURLConnection.HTTP_OK) {
             val code = runCatching {
                 RuntimeJson.parseToJsonElement(body).jsonObjectOrNull()?.stringValue("code")
@@ -125,19 +125,39 @@ internal class MihomoControlClient(
         return RuntimeJson.decodeFromString(body)
     }
 
-    private suspend fun proxyIpExchange(
+    suspend fun postTailscale(
         config: MihomoControlConfig,
+        token: String,
+        tag: String,
+        action: String,
+        peerId: String,
+    ): String {
+        val request = buildJsonObject {
+            put("name", tag)
+            put("action", action)
+            put("peerId", peerId)
+        }
+        // The core allows up to 15 seconds for a Tailscale control operation.
+        val [status, body] = postAsterisk(config, "/asterisk/tailscale", request.toString(), token, 17_000)
+        if (status != HttpURLConnection.HTTP_OK) throw IOException("Tailscale action HTTP $status")
+        return body
+    }
+
+    private suspend fun postAsterisk(
+        config: MihomoControlConfig,
+        path: String,
         body: String,
         token: String,
+        readTimeoutMillis: Int = 12_000,
     ): Pair<Int, String> = suspendCancellableCoroutine { continuation ->
         Dispatchers.IO.dispatch(continuation.context, Runnable {
             if (!continuation.isActive) return@Runnable
             continuation.resumeWith(runCatching {
                 val connection = openConnection(
                     config = config,
-                    path = "/asterisk/proxy-ip-probe",
+                    path = path,
                     method = "POST",
-                    readTimeoutMillis = 12_000,
+                    readTimeoutMillis = readTimeoutMillis,
                     direct = true,
                 )
                 continuation.invokeOnCancellation { connection.disconnect() }
@@ -161,8 +181,7 @@ internal class MihomoControlClient(
 
     fun getConfigs(config: MihomoControlConfig, useBridge: Boolean): MihomoConfigsState {
         if (useBridge) {
-            val state = Clash.queryTunnelState()
-            return MihomoConfigsState(mode = state.mode.mihomoModeName())
+            return MihomoConfigsState(mode = Clash.queryMode())
         }
         val root = requestJsonObject(config, "/configs")
         return MihomoConfigsState(
@@ -340,8 +359,16 @@ internal class MihomoControlClient(
         request(config, "/providers/proxies/${providerName.urlEncode()}", method = "PUT")
     }
 
-    suspend fun updateHttpProxyProviders(config: MihomoControlConfig, useBridge: Boolean) {
-        withContext(Dispatchers.IO) {
+    fun hasUnavailableStandbyProviders(): Boolean = Clash.queryProviders().any { provider ->
+        provider.vehicleType == Provider.VehicleType.HTTP && provider.updatedAt <= 0L
+    }
+
+    suspend fun updateHttpProxyProviders(
+        config: MihomoControlConfig,
+        useBridge: Boolean,
+        requireAll: Boolean = true,
+    ): MihomoProviderRefreshResult {
+        return withContext(Dispatchers.IO) {
             val providerNames = if (useBridge) {
                 Clash.queryProviders()
                     .filter { provider ->
@@ -372,12 +399,17 @@ internal class MihomoControlClient(
                     }
                 }
             }.awaitAll().filterNotNull()
-            if (failures.isNotEmpty()) {
+            if (requireAll && failures.isNotEmpty()) {
                 throw IOException(
                     "Failed to update ${failures.size} of ${providerNames.size} HTTP proxy providers",
                     failures.first(),
                 )
             }
+            MihomoProviderRefreshResult(
+                totalCount = providerNames.size,
+                successCount = providerNames.size - failures.size,
+                failedCount = failures.size,
+            )
         }
     }
 
@@ -424,8 +456,7 @@ internal class MihomoControlClient(
         useBridge: Boolean,
     ) {
         if (useBridge) {
-            val override = Clash.readSessionOverride()
-            Clash.writeSessionOverride(override.copyMode(mode.toTunnelMode()))
+            Clash.writeSessionOverride(Clash.readSessionOverride().copy(mode = mode))
             AndroidMihomoRuntime.reloadProfile()
             return
         }
@@ -441,8 +472,7 @@ internal class MihomoControlClient(
         useBridge: Boolean,
     ) {
         if (useBridge) {
-            val override = Clash.readSessionOverride()
-            Clash.writeSessionOverride(override.copyLogLevel(logLevel.toLogMessageLevel()))
+            Clash.writeSessionOverride(Clash.readSessionOverride().copy(logLevel = logLevel.toLogMessageLevel()))
             AndroidMihomoRuntime.reloadProfile()
             return
         }
@@ -459,9 +489,7 @@ internal class MihomoControlClient(
         useBridge: Boolean,
     ) {
         if (useBridge) {
-            check(Clash.patchSelector(groupName, proxyName)) {
-                "Failed to switch Mihomo selector $groupName to $proxyName"
-            }
+            Clash.patchSelector(groupName, proxyName)
             return
         }
         val body = buildJsonObject {
@@ -738,24 +766,40 @@ internal class MihomoControlClient(
         }
     }
 
-    fun dnsEvents(config: MihomoControlConfig, token: String): Flow<DnsEventUpdate> = callbackFlow {
-        val connection = openConnection(config, "/asterisk/dns-events", readTimeoutMillis = 0, direct = true)
+    fun dnsEvents(config: MihomoControlConfig, token: String): Flow<DnsEventUpdate> =
+        asteriskEvents<DnsEventUpdate>(config, token, "/asterisk/dns-events", ::DnsEventsUnavailable, DnsEventUpdate.Ready) { line ->
+            decodeDnsEvent(line)?.let { DnsEventUpdate.Received(it) }
+        }
+
+    fun tailscaleEvents(config: MihomoControlConfig, token: String, tag: String): Flow<TailscaleStatus> =
+        asteriskEvents(config, token, "/asterisk/tailscale/events?name=${tag.urlEncode()}", {
+            IOException("Tailscale events unavailable")
+        }) { line -> decodeTailscaleStatus(line, tag) }
+
+    private fun <T : Any> asteriskEvents(
+        config: MihomoControlConfig,
+        token: String,
+        path: String,
+        unavailable: () -> IOException,
+        ready: T? = null,
+        decode: (String) -> T?,
+    ): Flow<T> = callbackFlow {
+        val connection = openConnection(config, path, readTimeoutMillis = 0, direct = true)
         connection.instanceFollowRedirects = false
         connection.setRequestProperty("X-Asterisk-Probe-Token", token)
         launch(Dispatchers.IO) {
             try {
                 val status = connection.responseCode
-                if (status == HttpURLConnection.HTTP_NOT_FOUND) throw DnsEventsUnavailable()
-                if (status != HttpURLConnection.HTTP_OK) throw IOException("DNS events HTTP $status")
+                if (status == HttpURLConnection.HTTP_NOT_FOUND) throw unavailable()
+                if (status != HttpURLConnection.HTTP_OK) throw IOException("Asterisk events HTTP $status")
                 if (connection.contentType?.substringBefore(';') != "application/x-ndjson") {
-                    throw DnsEventsUnavailable()
+                    throw unavailable()
                 }
-                send(DnsEventUpdate.Ready)
+                if (ready != null) send(ready)
                 connection.inputStream.bufferedReader().use { reader ->
                     while (currentCoroutineContext().isActive) {
                         val line = reader.readNextNonBlankLine() ?: break
-                        val event = decodeDnsEvent(line) ?: continue
-                        send(DnsEventUpdate.Received(event))
+                        send(decode(line) ?: continue)
                     }
                 }
             } catch (error: Exception) {
@@ -973,7 +1017,6 @@ internal fun Iterable<Provider>.queryMihomoRuleProviderSummaries(
                 val response = query(provider) ?: return@mapNotNull null
                 val root = runtimeJson.parseToJsonElement(response).jsonObjectOrNull()
                     ?: return@mapNotNull null
-                if (root.errorMessageOrNull() != null) return@mapNotNull null
                 val summary = root.toMihomoRuleProviderRuntimeSummary(provider.name)
                 summary.name to summary
             } catch (error: Throwable) {
@@ -1011,23 +1054,6 @@ private fun String?.isExpectedStreamCloseMessage(): Boolean {
     return ExpectedStreamCloseMessages.any(value::contains)
 }
 
-private fun ConfigurationOverride.copyMode(mode: TunnelState.Mode): ConfigurationOverride {
-    return copy().also { override -> override.mode = mode }
-}
-
-private fun ConfigurationOverride.copyLogLevel(logLevel: LogMessage.Level): ConfigurationOverride {
-    return copy().also { override -> override.logLevel = logLevel }
-}
-
-private fun String.toTunnelMode(): TunnelState.Mode {
-    return when (lowercase()) {
-        "direct" -> TunnelState.Mode.Direct
-        "global" -> TunnelState.Mode.Global
-        "script" -> TunnelState.Mode.Script
-        else -> TunnelState.Mode.Rule
-    }
-}
-
 private fun String.toLogMessageLevel(): LogMessage.Level {
     return when (lowercase()) {
         "debug" -> LogMessage.Level.Debug
@@ -1035,15 +1061,6 @@ private fun String.toLogMessageLevel(): LogMessage.Level {
         "error" -> LogMessage.Level.Error
         "silent" -> LogMessage.Level.Silent
         else -> LogMessage.Level.Info
-    }
-}
-
-private fun TunnelState.Mode.mihomoModeName(): String {
-    return when (this) {
-        TunnelState.Mode.Direct -> "direct"
-        TunnelState.Mode.Global -> "global"
-        TunnelState.Mode.Rule -> "rule"
-        TunnelState.Mode.Script -> "script"
     }
 }
 

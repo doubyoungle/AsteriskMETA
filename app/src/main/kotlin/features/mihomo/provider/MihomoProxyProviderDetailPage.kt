@@ -54,7 +54,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.LocalAppServices
 import app.LocalAppStateStore
-import app.LocalIsWideScreen
 import app.LocalNavigator
 import app.R
 import app.collectAppState
@@ -97,7 +96,6 @@ fun MihomoProxyProviderDetailPage(
     providerName: String,
     onClose: (() -> Unit)? = null,
 ) {
-    val isWideScreen = LocalIsWideScreen.current
     val navigator = LocalNavigator.current
     val appState by LocalAppStateStore.current.collectAppState()
     val services = LocalAppServices.current
@@ -280,11 +278,7 @@ fun MihomoProxyProviderDetailPage(
             }
         },
     ) { innerPadding ->
-        val contentPadding = pageContentPaddingWithCutout(
-            innerPadding = innerPadding,
-            outerPadding = padding,
-            isWideScreen = isWideScreen,
-        )
+        val contentPadding = pageContentPaddingWithCutout(innerPadding, padding)
         val listPadding = pageListPadding(contentPadding, bottomExtra = 104.dp)
         Box(modifier = Modifier.fillMaxSize()) {
             HorizontalPager(

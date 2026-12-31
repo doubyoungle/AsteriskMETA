@@ -87,6 +87,7 @@ import features.monitoring.dns.filterDnsRecords
 import features.monitoring.reduceConnections
 import features.monitoring.resolveDisplayedConnections
 import features.proxy.app.model.ProxyAppIconRequest
+import features.tailscale.TailscaleButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -325,7 +326,10 @@ internal fun ConnectionsMonitorPage(padding: PaddingValues) {
             },
         ),
         title = stringResource(R.string.monitor_connections_title),
-        beforeSearch = { ConnectionOverlayToggle(appState.proxyRunning) },
+        beforeSearch = {
+            ConnectionOverlayToggle(appState.proxyRunning)
+            TailscaleButton(appState)
+        },
         outerPadding = padding,
         toolbar = {
             AsteriskTopBarControls {

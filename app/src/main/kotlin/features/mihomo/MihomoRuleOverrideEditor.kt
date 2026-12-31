@@ -38,6 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -48,7 +50,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import app.LocalIsWideScreen
 import app.MihomoOverrideRuleState
 import app.MihomoRuleOverrideState
 import app.MihomoSourceRuleEditAction
@@ -64,6 +65,7 @@ import engine.mihomo.toMihomoRuleSourceInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 import ui.components.AsteriskActionButton
 import ui.components.AsteriskCancelButton
 import ui.components.AsteriskCodeActionButton
@@ -83,7 +85,6 @@ import ui.components.AsteriskChipTone
 import ui.components.animateDraggedCardLift
 import ui.components.draggedCardLift
 import ui.components.longPressReorderDragHandle
-import ui.components.rememberAsteriskReorderableLazyListState
 import ui.layout.pageContentPaddingWithCutout
 import ui.layout.LocalAdaptiveWindow
 import ui.layout.avoidFold
@@ -109,7 +110,6 @@ internal fun MihomoRuleOverrideEditorDialog(
     onConfirm: (MihomoRuleOverrideState) -> Unit,
     onDismissRequest: () -> Unit,
 ) {
-    val isWideScreen = LocalIsWideScreen.current
     var draft by remember { mutableStateOf(initial) }
     var editTarget by remember { mutableStateOf<RuleEditTarget?>(null) }
     var editSession by remember { mutableIntStateOf(0) }
@@ -133,14 +133,16 @@ internal fun MihomoRuleOverrideEditorDialog(
     val rows = remember(draft) { draft.toEditorRows() }
     val cardParts = remember(rows) { rows.mapNotNull { row -> row.cardPart?.let { part -> row.key to part } }.toMap() }
     val listState = rememberLazyListState()
-    val reorderState = rememberAsteriskReorderableLazyListState(
-        lazyListState = listState,
-        itemCount = rows.size,
-    ) { fromIndex, toIndex ->
-        val from = rows[fromIndex] as? EditorRow.Rule ?: return@rememberAsteriskReorderableLazyListState
-        val to = rows[toIndex] as? EditorRow.Rule ?: return@rememberAsteriskReorderableLazyListState
+    val haptics = LocalHapticFeedback.current
+    val reorderState = rememberReorderableLazyListState(listState) { source, target ->
+        if (source.index == target.index) return@rememberReorderableLazyListState
+        val from = rows.getOrNull(source.index) as? EditorRow.Rule ?: return@rememberReorderableLazyListState
+        val to = rows.getOrNull(target.index) as? EditorRow.Rule ?: return@rememberReorderableLazyListState
         // A rule is only reordered inside its own section.
-        if (from.region == to.region) draft = draft.moveRule(from.region, from.rule.id, to.rule.id)
+        if (from.region == to.region) {
+            draft = draft.moveRule(from.region, from.rule.id, to.rule.id)
+            haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+        }
     }
 
     val window = LocalAdaptiveWindow.current
@@ -188,11 +190,7 @@ internal fun MihomoRuleOverrideEditorDialog(
             },
         ) { innerPadding ->
             val contentPadding = pageListPadding(
-                pageContentPaddingWithCutout(
-                    innerPadding = innerPadding,
-                    outerPadding = PaddingValues(),
-                    isWideScreen = isWideScreen,
-                ),
+                pageContentPaddingWithCutout(innerPadding, PaddingValues()),
             )
             LazyColumn(
                 state = listState,
@@ -236,7 +234,7 @@ internal fun MihomoRuleOverrideEditorDialog(
                             }
                         }
 
-                        is EditorRow.Rule -> ReorderableItem(reorderState.reorderableState, key = row.key) { dragging ->
+                        is EditorRow.Rule -> ReorderableItem(reorderState, key = row.key) { dragging ->
                             val lift = animateDraggedCardLift(dragging, label = "rule-override")
                             SectionCardItem(paintBackground = false) {
                                 RuleCard(
@@ -251,11 +249,7 @@ internal fun MihomoRuleOverrideEditorDialog(
                                     onDelete = { draft = draft.deleteRule(row.region, row.rule.id) },
                                     modifier = Modifier
                                         .draggedCardLift(lift, AsteriskShapeTokens.InnerContainerRadius)
-                                        .longPressReorderDragHandle(
-                                            this,
-                                            enabled = row.count > 1,
-                                            state = reorderState,
-                                        ),
+                                        .longPressReorderDragHandle(this, enabled = row.count > 1),
                                 )
                             }
                         }

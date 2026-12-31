@@ -69,7 +69,6 @@ import app.DefaultMihomoOverrideScriptId
 import app.DefaultMihomoProfileId
 import app.LocalAppServices
 import app.LocalAppStateStore
-import app.LocalIsWideScreen
 import app.LocalNavigator
 import app.LocalUpdateAppState
 import app.MihomoOverrideScriptState
@@ -106,7 +105,7 @@ import ui.components.AsteriskListRow
 import ui.components.WarningConfirmDialog
 import ui.layout.EditorListItem
 import ui.layout.EditorListPane
-import ui.layout.LocalAdaptiveWindow
+import ui.layout.canShowTwoColumns
 import ui.layout.pageContentPaddingWithCutout
 import ui.layout.pageListPadding
 import ui.layout.pageReadableWidth
@@ -123,7 +122,6 @@ fun MihomoOverrideScriptListPage(
 ) {
     val stateStore = LocalAppStateStore.current
     val appState by stateStore.collectAppState()
-    val isWideScreen = LocalIsWideScreen.current
     val navigator = LocalNavigator.current
     val updateAppState = LocalUpdateAppState.current
     val services = LocalAppServices.current
@@ -317,14 +315,9 @@ fun MihomoOverrideScriptListPage(
             )
         },
     ) { innerPadding ->
-        val contentPadding = pageContentPaddingWithCutout(
-            innerPadding = innerPadding,
-            outerPadding = padding,
-            isWideScreen = isWideScreen,
-        )
+        val contentPadding = pageContentPaddingWithCutout(innerPadding, padding)
         val scripts = appState.mihomoOverrideScripts
-        val useTwoColumns = scripts.size > 1 && LocalAdaptiveWindow.current.showTwoColumns &&
-            LocalDensity.current.fontScale <= 1.3f
+        val useTwoColumns = scripts.size > 1 && canShowTwoColumns()
         val pageWidth = if (useTwoColumns) Modifier.pageReadableWidth() else Modifier.singleColumnPageWidth()
         LazyVerticalGrid(
             columns = GridCells.Fixed(if (useTwoColumns) 2 else 1),
@@ -602,7 +595,6 @@ fun MihomoOverrideScriptEditPage(
     scriptId: Int,
 ) {
     val appState by LocalAppStateStore.current.collectAppState()
-    val isWideScreen = LocalIsWideScreen.current
     val navigator = LocalNavigator.current
     val updateAppState = LocalUpdateAppState.current
     val services = LocalAppServices.current
@@ -833,11 +825,7 @@ fun MihomoOverrideScriptEditPage(
                 )
             },
         ) { innerPadding ->
-            val contentPadding = pageContentPaddingWithCutout(
-                innerPadding = innerPadding,
-                outerPadding = padding,
-                isWideScreen = isWideScreen,
-            )
+            val contentPadding = pageContentPaddingWithCutout(innerPadding, padding)
 
             EditorListPane(
                 title = stringResource(R.string.mihomo_override_scripts_title),
@@ -898,7 +886,6 @@ fun MihomoOverrideScriptEditPage(
                         ) { modifier ->
                             JavaScriptCodeEditor(
                                 state = scriptEditorState,
-                                showFormatButton = false,
                                 searchState = codeSearch,
                                 modifier = modifier.then(editorModifier),
                             )
@@ -1084,7 +1071,6 @@ private fun MihomoOverrideScriptDebugDialog(
                     if (showingOutput) {
                         YamlCodeEditor(
                             state = outputEditorState,
-                            showFormatButton = false,
                             searchState = searchState,
                             modifier = Modifier.fillMaxSize().then(editorModifier),
                         )

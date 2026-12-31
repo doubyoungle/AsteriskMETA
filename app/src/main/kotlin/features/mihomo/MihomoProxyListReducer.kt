@@ -15,6 +15,7 @@ import engine.mihomo.runtime.MihomoProxiesState
 import engine.mihomo.runtime.MihomoProxyGroup
 import engine.mihomo.runtime.MihomoProxyNode
 import engine.mihomo.runtime.MihomoProxyNodeId
+import engine.mihomo.runtime.MihomoRuntimeState
 import features.proxy.ProxyLocateTarget
 import features.proxy.proxyNodeTarget
 
@@ -152,6 +153,21 @@ internal fun reduceMihomoProxyGroupSections(
     }
 }
 
+internal enum class MihomoProxyLoadingPresentation {
+    None,
+    Initial,
+    ContentRefresh,
+}
+
+internal fun resolveMihomoProxyLoadingPresentation(
+    pageRefreshInProgress: Boolean,
+    hasProxySnapshot: Boolean,
+): MihomoProxyLoadingPresentation = when {
+    !pageRefreshInProgress -> MihomoProxyLoadingPresentation.None
+    hasProxySnapshot -> MihomoProxyLoadingPresentation.ContentRefresh
+    else -> MihomoProxyLoadingPresentation.Initial
+}
+
 internal fun resolveMihomoProxyLayout(layout: Int, isWideScreen: Boolean): Int {
     return when (layout) {
         MihomoProxyLayoutSingle, MihomoProxyLayoutDouble, MihomoProxyLayoutMultiple -> layout
@@ -182,6 +198,12 @@ internal fun isMihomoProxyNodeCurrent(
 ): Boolean {
     return (pendingSelections[group.name] ?: group.now) == nodeName
 }
+
+internal val MihomoRuntimeState.hasCurrentProxySnapshot: Boolean
+    get() = running && proxySnapshotEpoch == runtimeEpoch
+
+internal fun List<MihomoProxyGroup>.linkableGroupNames(): Set<String> =
+    asSequence().filter { !it.hidden && isMihomoProxyGroupSelectable(it) }.map { it.name }.toSet()
 
 internal fun isMihomoProxyGroupSelectable(group: MihomoProxyGroup): Boolean {
     return when (group.type.normalizedMihomoGroupType()) {

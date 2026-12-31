@@ -13,7 +13,7 @@ import app.modes.RunModeTun
 import app.modes.RunModeTun2Socks
 import app.modes.RunModeVpnService
 import app.modes.isRootRunMode
-import app.modes.supportsRootDeepSleep
+import app.modes.isRootSleepSupportAvailable
 import app.modes.supportsRootEbpfMatcher
 import app.modes.usesRootSocksBridge
 import system.AndroidLauncherIcon
@@ -186,6 +186,11 @@ internal fun settingsTopLevelSearchItems(
         ),
         SettingsSearchItem(
             SettingsSectionId.Proxy,
+            stringResource(R.string.app_proxy_groups_title),
+            stringResource(R.string.app_proxy_groups_summary),
+        ),
+        SettingsSearchItem(
+            SettingsSectionId.Proxy,
             stringResource(R.string.settings_traffic_stats_notification),
             stringResource(R.string.settings_traffic_stats_notification_summary),
         ),
@@ -193,6 +198,11 @@ internal fun settingsTopLevelSearchItems(
             SettingsSectionId.Vpn,
             stringResource(R.string.settings_vpn_bypass_private_addresses),
             stringResource(R.string.settings_vpn_bypass_private_addresses_summary),
+        ),
+        SettingsSearchItem(
+            SettingsSectionId.Vpn,
+            stringResource(R.string.settings_vpn_allow_bypass),
+            stringResource(R.string.settings_vpn_allow_bypass_summary),
         ),
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             SettingsSearchItem(
@@ -223,10 +233,10 @@ internal fun settingsTopLevelSearchItems(
             stringResource(R.string.settings_service_control),
             stringResource(R.string.settings_service_control_summary),
         ),
-        if (runMode.supportsRootDeepSleep()) SettingsSearchItem(
+        if (runMode.isRootSleepSupportAvailable()) SettingsSearchItem(
             SettingsSectionId.Tproxy,
-            stringResource(R.string.settings_root_deep_sleep),
-            stringResource(R.string.settings_root_deep_sleep_summary),
+            stringResource(R.string.settings_root_sleep_support),
+            stringResource(R.string.settings_root_sleep_support_summary),
         ) else null,
         SettingsSearchItem(
             SettingsSectionId.Tproxy,
@@ -302,7 +312,7 @@ internal fun SettingsNestedSearchResults(
 ) {
     val results = filterSettingsSearchEntries(entries, query)
     if (results.isEmpty()) return
-    SmallTitle(text = stringResource(R.string.settings_search_results))
+    SettingsSectionTitle(text = stringResource(R.string.settings_search_results))
     SettingsSectionCard {
         results.forEach { entry ->
             SettingsActionRow(

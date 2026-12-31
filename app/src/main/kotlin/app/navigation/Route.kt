@@ -16,6 +16,9 @@ sealed interface Route : NavKey {
     data object Main : Route
 
     @Serializable
+    data object Tailscale : Route
+
+    @Serializable
     data object About : Route
 
     @Serializable
@@ -49,6 +52,9 @@ sealed interface Route : NavKey {
     data object ProxyAppList : Route
 
     @Serializable
+    data class AppProxyGroupAssociations(val packageName: String? = null, val requestId: Int = 0) : Route
+
+    @Serializable
     data object MihomoProfileList : Route
 
     @Serializable
@@ -75,3 +81,12 @@ sealed interface Route : NavKey {
         val editContent: Boolean = false,
     ) : Route
 }
+
+internal val NavKey.isFullScreenEditor: Boolean
+    get() = when (this) {
+        is Route.ResourceCidrEdit,
+        is Route.MihomoOverrideScriptEdit,
+        Route.MihomoOverrideScriptUrlImport,
+        is Route.MihomoProfileEdit -> true
+        else -> false
+    }

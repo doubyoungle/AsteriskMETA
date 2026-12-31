@@ -59,62 +59,6 @@ internal val LocalSettingsSearchQuery = compositionLocalOf { "" }
 internal val LocalRawConfigState = compositionLocalOf { SettingsRawConfigState(enabled = false) }
 
 @Composable
-internal fun SmallTitle(text: String) = SettingsSectionTitle(text)
-
-@Composable
-internal fun ArrowPreference(
-    title: String,
-    onClick: () -> Unit,
-    summary: String = "",
-    icon: ImageVector = Icons.Rounded.Tune,
-    enabled: Boolean = true,
-    accent: IconAccent = IconAccent.Surface,
-) = SettingsActionRow(
-    title = title,
-    summary = summary,
-    icon = icon,
-    onClick = onClick,
-    enabled = enabled,
-    accent = accent,
-)
-
-@Composable
-internal fun SwitchPreference(
-    title: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    summary: String = "",
-    icon: ImageVector = Icons.Rounded.Tune,
-    accent: IconAccent = IconAccent.Surface,
-) = SettingsSwitchRow(
-    accent = accent,
-    title = title,
-    summary = summary,
-    icon = icon,
-    checked = checked,
-    onCheckedChange = onCheckedChange,
-)
-
-@Composable
-internal fun OverlayDropdownPreference(
-    title: String,
-    items: List<String>,
-    selectedIndex: Int,
-    onSelectedIndexChange: (Int) -> Unit,
-    summary: String = "",
-    icon: ImageVector = Icons.Rounded.Tune,
-    accent: IconAccent = IconAccent.Surface,
-) = SettingsDropdownRow(
-    accent = accent,
-    title = title,
-    summary = summary,
-    icon = icon,
-    items = items,
-    selectedIndex = selectedIndex,
-    onSelectedIndexChange = onSelectedIndexChange,
-)
-
-@Composable
 internal fun SettingsSearchProvider(query: String, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalSettingsSearchQuery provides query, content = content)
 }
@@ -167,6 +111,8 @@ internal fun SettingsActionRow(
     accent: IconAccent = IconAccent.Surface,
     horizontalPadding: Dp = 16.dp,
     showNavigationIcon: Boolean = true,
+    leadingContent: (@Composable () -> Unit)? = null,
+    summaryContent: (@Composable () -> Unit)? = null,
 ) {
     if (!matchesSettingsQuery(title, summary, LocalSettingsSearchQuery.current)) return
     val rowAlpha by animateFloatAsState(
@@ -181,6 +127,8 @@ internal fun SettingsActionRow(
         summary = summary,
         value = value,
         horizontalPadding = horizontalPadding,
+        leadingContent = leadingContent,
+        summaryContent = summaryContent,
         modifier = modifier
             .graphicsLayer { alpha = rowAlpha }
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
@@ -318,6 +266,8 @@ private fun SettingsRow(
     trailing: (@Composable () -> Unit)? = null,
     accent: IconAccent = IconAccent.Surface,
     horizontalPadding: Dp = 16.dp,
+    leadingContent: (@Composable () -> Unit)? = null,
+    summaryContent: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -326,7 +276,11 @@ private fun SettingsRow(
             .padding(horizontal = horizontalPadding, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MaskedPreferenceIcon(icon = icon, accent = accent)
+        if (leadingContent != null) {
+            leadingContent()
+        } else {
+            MaskedPreferenceIcon(icon = icon, accent = accent)
+        }
         Spacer(Modifier.width(12.dp))
         Column(
             modifier = Modifier.weight(1f),
@@ -337,7 +291,9 @@ private fun SettingsRow(
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            if (summary.isNotBlank()) {
+            if (summaryContent != null) {
+                summaryContent()
+            } else if (summary.isNotBlank()) {
                 Text(
                     text = summary,
                     style = MaterialTheme.typography.bodySmall,

@@ -23,6 +23,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import ui.theme.LocalReduceMotion
 
@@ -55,7 +56,7 @@ private fun rememberMonetDiagonalSilkProgress(
         progress.snapTo(0f)
         if (reducedMotion) {
             progress.snapTo(0.5f)
-            delay(650L)
+            delay(650L.milliseconds)
             progress.snapTo(0f)
         } else {
             progress.animateTo(

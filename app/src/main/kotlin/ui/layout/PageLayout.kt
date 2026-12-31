@@ -45,13 +45,19 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import app.LocalIsWideScreen
 import ui.theme.AsteriskMotion
 
+internal val LocalRailHandlesHorizontalInsets = staticCompositionLocalOf { false }
 internal val LocalSheetHandlesHorizontalInsets = staticCompositionLocalOf { false }
 
 @Composable
 private fun pageCutoutPadding(): PaddingValues =
-    if (LocalSheetHandlesHorizontalInsets.current) PaddingValues() else WindowInsets.displayCutout.asPaddingValues()
+    if (LocalRailHandlesHorizontalInsets.current || LocalSheetHandlesHorizontalInsets.current) {
+        PaddingValues()
+    } else {
+        WindowInsets.displayCutout.asPaddingValues()
+    }
 
 fun Modifier.pageReadableWidth(maxWidth: Dp = 1120.dp): Modifier = this
     .fillMaxWidth()
@@ -173,7 +179,7 @@ fun pageContentPadding(
 fun pageContentPaddingWithCutout(
     innerPadding: PaddingValues,
     outerPadding: PaddingValues,
-    isWideScreen: Boolean,
+    isWideScreen: Boolean = LocalIsWideScreen.current,
     extraTop: Dp = 0.dp,
 ): PaddingValues {
     val cutoutPadding = pageCutoutPadding()

@@ -5,6 +5,7 @@ package engine.proxy
 
 import android.content.Context
 import app.modes.RunModeVpnService
+import app.modes.isRootRunMode
 import engine.proxy.mode.AndroidModeProxyEngine
 import engine.root.RootModeEngine
 import engine.root.runtime.model.RootRuntimeMode
@@ -41,7 +42,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import system.AndroidRootShellGateway
-import features.resources.runtime.mihomoResourceFilePaths
+import features.resources.runtime.mihomoResourceFilesDir
+import features.resources.runtime.skipsBundledCoreConfigCheck
 import utils.writeAtomically
 import java.io.File
 
@@ -88,6 +90,19 @@ internal class AndroidProxyEngine(
 
     suspend fun shutdownCurrentRunMode(runMode: Int): ProxyEngineStatus = operationMutex.withLock {
         shutdownRunModeUnlocked(runMode)
+    }
+
+    // Never carry a ROOT engine or its local proxy into VPN, even if ROOT access was lost.
+    internal suspend fun leaveRootForVpn(runMode: Int, shutdown: Boolean) {
+        operationMutex.withLock {
+            try {
+                if (shutdown) rootEnginesByRunMode.getValue(runMode).shutdown()
+            } finally {
+                if (activeEngine is RootModeEngine) activeEngine = null
+                LocalProxyRuntime.clear()
+                MihomoTrafficStatsNotificationService.reconcile(appContext, null)
+            }
+        }
     }
 
     override suspend fun <T> withLifecycleLock(action: suspend () -> T): T =
@@ -179,7 +194,7 @@ internal class AndroidProxyEngine(
 
     private suspend fun hotReloadManagedProfile(appState: app.AppState) = withContext(Dispatchers.IO) {
         val isVpn = appState.runMode == RunModeVpnService
-        val dataDir = File(appContext.mihomoResourceFilePaths().dataDir)
+        val dataDir = appContext.mihomoResourceFilesDir()
         // The candidate stays in the data directory so relative provider paths resolve as they
         // do for `config.yaml`, and the core's safe-path check accepts it.
         val candidate = File(dataDir, "$ProfileCandidatePrefix${java.util.UUID.randomUUID()}$ProfileCandidateSuffix")
@@ -379,9 +394,11 @@ internal class AndroidProxyEngine(
     }
 
     private fun refreshProviderUsageAfterActivation(appState: app.AppState) {
-        if (appState.usesRawMihomoConfig()) return
+        if (!appState.runMode.isRootRunMode() || appState.usesRawMihomoConfig()) return
         appScope.launch(Dispatchers.IO) {
             try {
+                // Only a custom ROOT executable may lack the bundled core's usage cache.
+                if (!appContext.skipsBundledCoreConfigCheck(appState.runMode)) return@launch
                 appContext.withRootDnsMutation(appState.copy(proxyRunning = true)) {
                     MihomoControlClient().updateHttpProxyProviders(
                         config = appState.mihomoControlConfig(appContext),
