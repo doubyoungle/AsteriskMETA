@@ -196,7 +196,7 @@ jobs:
           set -euo pipefail
           scripts="$RUNNER_TEMP/meta-release-scripts"
           mkdir -p "$scripts"
-          cp .github/scripts/{package-fork-release.sh,publish-fork-release.sh,follow-upstream-release.py,fork_release_policy.py,fork-version-floor.sh,release-signer.sh} "$scripts/"
+          cp .github/scripts/{package-fork-release.sh,publish-fork-release.sh,follow-upstream-release.py,fork_release_policy.py,merge_upstream.py,fork-version-floor.sh,release-signer.sh} "$scripts/"
           if [[ -n "$RELEASE_TAG" ]]; then
             release_ref="${EXPECTED_RELEASE_COMMIT:-refs/tags/$RELEASE_TAG}"
             git switch --detach "$release_ref"
