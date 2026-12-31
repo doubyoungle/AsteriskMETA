@@ -205,6 +205,7 @@ fun AppContent(
     )
 
     MainScreenBackHandler(mainDestinationState, navigator)
+    features.updater.AppUpdateEffect(navigator, deferNavigation = pendingAppProxyGroups != null)
 
     val window = rememberAdaptiveWindow()
     // An editor hides the rail during its transition, but Home must not switch to the bottom bar.
